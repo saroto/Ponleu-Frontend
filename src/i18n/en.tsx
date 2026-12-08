@@ -118,6 +118,7 @@ export const en = {
     openUrgent: 'Open, urgent',
     latest: 'Latest referrals',
     noReferrals: 'No referrals yet. Trigger a data source sync.',
+    noReferralsOfficer: 'No referrals yet.',
     breakdown: 'Open by priority and type',
     needsStats: () => (
       <>

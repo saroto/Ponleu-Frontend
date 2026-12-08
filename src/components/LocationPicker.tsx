@@ -29,7 +29,7 @@ export function LocationPicker({
   const communes = useCommunes(depth === 'commune' ? value.districtCode : undefined)
 
   return (
-    <div className={className ?? 'flex flex-wrap gap-2'}>
+    <div className={className ?? 'flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap'}>
       <NativeSelect
         aria-label={t.location.province}
         value={value.provinceCode ?? ''}

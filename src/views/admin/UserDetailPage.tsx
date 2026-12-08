@@ -48,7 +48,7 @@ export function UserDetailPage() {
       <PageHeader
         title={user.fullName}
         description={
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2">
             <span className="font-mono">{user.username}</span> · {label(t.role, user.role)} ·
             <Badge variant={user.active ? 'secondary' : 'outline'}>{user.active ? t.common.active : t.common.inactive}</Badge>
           </span>

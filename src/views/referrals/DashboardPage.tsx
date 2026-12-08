@@ -105,7 +105,7 @@ export function DashboardPage() {
                   ) : null,
                 )}
               </div>
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
                 {REFERRAL_STATUSES.map((status) => (
                   <li key={status}>
                     <Link
@@ -114,7 +114,7 @@ export function DashboardPage() {
                     >
                       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <span className={cn('size-2 shrink-0 rounded-full', STATUS_DOT[status])} />
-                        <span className="truncate">{t.status[status]}</span>
+                        <span className="min-w-0">{t.status[status]}</span>
                       </span>
                       <span className="text-xl font-semibold tabular-nums">{s.byStatus[status]}</span>
                     </Link>
@@ -150,7 +150,7 @@ export function DashboardPage() {
             )}
             {latest.data?.items.length === 0 && (
               <div className="px-4">
-                <EmptyState>{t.dashboard.noReferrals}</EmptyState>
+                <EmptyState>{isOfficer ? t.dashboard.noReferralsOfficer : t.dashboard.noReferrals}</EmptyState>
               </div>
             )}
             <ul className="divide-y">
@@ -169,7 +169,7 @@ export function DashboardPage() {
                       </div>
                       <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                         <MapPin className="size-3 shrink-0" />
-                        <span className="truncate">
+                        <span className="sm:truncate">
                           {area(r.location.commune)}, {area(r.location.district)}, {area(r.location.province)}
                         </span>
                         <span aria-hidden>·</span>
@@ -281,7 +281,7 @@ function KpiCard({
         ) : (
           <div className="text-3xl font-semibold tracking-tight tabular-nums">{value}</div>
         )}
-        <div className={cn('mt-0.5 truncate text-sm', hero ? 'text-white/75' : 'text-muted-foreground')}>
+        <div className={cn('mt-0.5 text-sm sm:truncate', hero ? 'text-white/75' : 'text-muted-foreground')}>
           {label}
         </div>
       </div>

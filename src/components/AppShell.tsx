@@ -54,9 +54,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <div className="flex flex-1 flex-col md:flex-row">
-        {/* Sidebar: navigation only. Sticks under the navbar on desktop, a scrollable strip on mobile. */}
-        <aside className="shrink-0 border-b bg-background md:sticky md:top-14 md:h-[calc(100svh-3.5rem)] md:w-60 md:border-r md:border-b-0">
-          <nav className="flex gap-1 overflow-x-auto p-3 md:flex-col md:overflow-visible">
+        {/* Sidebar: navigation only. Sticks under the navbar on desktop, a wrapping grid on mobile. */}
+        <aside className="shrink-0 border-b bg-background md:sticky md:top-14 md:h-[calc(100svh-3.5rem)] md:overflow-y-auto md:w-60 md:border-r md:border-b-0">
+          <nav className="flex flex-wrap gap-1 p-2 md:flex-col md:flex-nowrap md:p-3">
             {items.map((item, i) => (
               <Fragment key={item.key}>
                 {item.section === 'admin' && items[i - 1]?.section !== 'admin' && (
@@ -72,9 +72,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         <main className="min-w-0 flex-1 p-4 md:p-8">
+          <div className="mx-auto max-w-7xl">
           <Suspense fallback={<Skeleton className="h-96" />}>
             <RouteErrorBoundary>{children}</RouteErrorBoundary>
           </Suspense>
+          </div>
         </main>
       </div>
     </div>
@@ -97,7 +99,7 @@ function NavItem({ item: { key, path, icon: Icon }, active }: { item: NavEntry; 
       href={path}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+        'flex grow basis-[30%] flex-col items-center gap-1 rounded-md px-2 py-1.5 text-center text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:grow-0 md:basis-auto md:flex-row md:gap-2.5 md:px-3 md:py-2 md:text-left md:text-sm',
         active && 'bg-brand-soft font-medium text-brand hover:bg-brand-soft hover:text-brand',
       )}
     >

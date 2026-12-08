@@ -55,7 +55,7 @@ export function AuditLogPage() {
     <>
       <PageHeader title={t.audit.title} description={t.audit.desc} />
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <NativeSelect value={userId ?? ''} onChange={(e) => update('user', e.target.value || undefined)}>
           <option value="">{t.audit.everyUser}</option>
           {users.data?.map((u) => (
@@ -84,7 +84,7 @@ export function AuditLogPage() {
         <EmptyState>{t.audit.none}</EmptyState>
       ) : (
         <div className="rounded-lg border bg-background">
-          <Table>
+          <Table className="table-stack">
             <TableHeader>
               <TableRow>
                 <TableHead>{t.audit.col.when}</TableHead>
@@ -98,8 +98,8 @@ export function AuditLogPage() {
             <TableBody>
               {data?.items.map((e) => (
                 <TableRow key={e.id}>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{dateTime(e.createdAt)}</TableCell>
-                  <TableCell>
+                  <TableCell data-label={t.audit.col.when} className="whitespace-nowrap text-muted-foreground">{dateTime(e.createdAt)}</TableCell>
+                  <TableCell data-label={t.audit.col.user}>
                     {e.actor ? (
                       canVisit(can, paths.user(e.actor.id)) ? (
                         <Link href={paths.user(e.actor.id)} className="hover:underline">
@@ -112,15 +112,19 @@ export function AuditLogPage() {
                       <span className="text-muted-foreground">{t.audit.anonymous}</span>
                     )}
                   </TableCell>
-                  <TableCell>{label(t.auditAction, e.action)}</TableCell>
-                  <TableCell>
-                    <ResourceCell entry={e} />
+                  <TableCell data-label={t.audit.col.action}>{label(t.auditAction, e.action)}</TableCell>
+                  <TableCell data-label={t.audit.col.resource}>
+                    <span>
+                      <ResourceCell entry={e} />
+                    </span>
                   </TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {e.communeCode ?? '—'}
-                    {e.villageId != null && ` · v${e.villageId}`}
+                  <TableCell data-label={t.audit.col.location} className="font-mono text-xs">
+                    <span>
+                      {e.communeCode ?? '—'}
+                      {e.villageId != null && ` · v${e.villageId}`}
+                    </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t.audit.col.outcome}>
                     <Badge className={cn('border-transparent font-medium', OUTCOME_STYLE[e.outcome])}>{label(t.auditOutcome, e.outcome)}</Badge>
                   </TableCell>
                 </TableRow>

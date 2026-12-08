@@ -40,7 +40,7 @@ export function JobsPage() {
         <EmptyState>{t.jobs.none(t.jobStatus[status])}</EmptyState>
       ) : (
         <div className="rounded-lg border bg-background">
-          <Table>
+          <Table className="table-stack">
             <TableHeader>
               <TableRow>
                 <TableHead>#</TableHead>
@@ -56,23 +56,27 @@ export function JobsPage() {
             <TableBody>
               {data?.map((j) => (
                 <TableRow key={j.id}>
-                  <TableCell className="font-mono text-xs">{j.id}</TableCell>
-                  <TableCell>{label(t.jobType, j.type)}</TableCell>
-                  <TableCell className="text-xs">
-                    {label(t.jobTarget, j.targetType)} #{j.targetId}
+                  <TableCell data-label="#" className="font-mono text-xs">{j.id}</TableCell>
+                  <TableCell data-label={t.jobs.col.type}>{label(t.jobType, j.type)}</TableCell>
+                  <TableCell data-label={t.jobs.col.target} className="text-xs">
+                    <span>
+                      {label(t.jobTarget, j.targetType)} #{j.targetId}
+                    </span>
                   </TableCell>
-                  <TableCell className="tabular-nums">
-                    {j.attempts}/{j.maxAttempts}
+                  <TableCell data-label={t.jobs.col.attempts} className="tabular-nums">
+                    <span>
+                      {j.attempts}/{j.maxAttempts}
+                    </span>
                   </TableCell>
-                  <TableCell className="max-w-xs truncate text-xs text-destructive" title={j.lastError ?? ''}>
+                  <TableCell data-label={t.jobs.col.lastError} className="max-w-xs min-w-40 text-xs break-words whitespace-normal text-destructive" title={j.lastError ?? ''}>
                     {j.lastError ?? '—'}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{dateTime(j.createdAt)}</TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                  <TableCell data-label={t.jobs.col.created} className="whitespace-nowrap text-xs text-muted-foreground">{dateTime(j.createdAt)}</TableCell>
+                  <TableCell data-label={status === 'SUCCEEDED' ? t.jobs.col.completed : t.jobs.col.nextRun} className="whitespace-nowrap text-xs text-muted-foreground">
                     {dateTime(status === 'SUCCEEDED' ? j.completedAt : j.nextRunAt)}
                   </TableCell>
                   {status === 'FAILED' && can('JOB_RETRY') && (
-                    <TableCell>
+                    <TableCell className="@max-4xl:justify-end">
                       <Button
                         size="sm"
                         variant="outline"

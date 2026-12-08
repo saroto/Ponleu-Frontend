@@ -125,7 +125,7 @@ export function ReferralsPage() {
             onChange={(v) => update({ province: v.provinceCode, district: v.districtCode, commune: v.communeCode })}
           />
         ) : (
-          <NativeSelect value={communeCode ?? ''} onChange={(e) => update({ commune: e.target.value || undefined })}>
+          <NativeSelect className="w-full sm:w-auto" value={communeCode ?? ''} onChange={(e) => update({ commune: e.target.value || undefined })}>
             <option value="">{t.referrals.allMyCommunes}</option>
             {officerCommunes.map(([code, label]) => (
               <option key={code} value={code}>
@@ -159,13 +159,14 @@ export function ReferralsPage() {
         </EmptyState>
       ) : (
         <>
-          {/* Phones: one card per referral, everything visible without sideways scrolling. */}
-          <ul className="space-y-2 md:hidden">
+          {/* Narrow spaces: one card per referral, everything visible without sideways scrolling. */}
+          <div className="@container">
+          <ul className="grid gap-2 @xl:grid-cols-2 @4xl:hidden">
             {data?.items.map((r) => (
               <ReferralCard key={r.id} referral={r} onOpen={() => open(r)} {...rowProps} />
             ))}
           </ul>
-          <div className="hidden overflow-hidden rounded-xl border bg-background md:block">
+          <div className="hidden overflow-hidden rounded-xl border bg-background @4xl:block">
             <Table>
               <TableHeader className="bg-muted/40">
                 <TableRow>
@@ -186,6 +187,7 @@ export function ReferralsPage() {
                 ))}
               </TableBody>
             </Table>
+          </div>
           </div>
         </>
       )}
@@ -232,7 +234,7 @@ function ReferralTitle({ referral: r }: { referral: ReferralSummary }) {
       >
         {label(t.referralType, r.type)}
       </Link>
-      <div className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+      <div className="mt-0.5 font-mono text-xs text-muted-foreground">
         {r.referralNumber}
         {r.householdReference && <> · {t.referrals.col.household} {r.householdReference}</>}
       </div>
@@ -254,10 +256,10 @@ function ReferralRow({ referral: r, meId, onOpen, statusAction }: RowProps) {
   const { area } = useI18n()
   return (
     <TableRow className={cn('group cursor-pointer', PRIORITY_EDGE[r.priority])} onClick={onOpen}>
-      <TableCell className="py-3 pl-5">
+      <TableCell className="py-3 pl-5 whitespace-normal">
         <ReferralTitle referral={r} />
       </TableCell>
-      <TableCell>
+      <TableCell className="whitespace-normal">
         <div>{area(r.village ?? r.location.commune)}</div>
         <div className="text-xs text-muted-foreground">
           {area(r.location.district)}, {area(r.location.province)}
@@ -414,7 +416,7 @@ function StatusTabs({
       </span>
     </button>
   )
-  const divider = <span className="mx-1.5 h-5 w-px shrink-0 bg-foreground/15" aria-hidden />
+  const divider = <span className="mx-1.5 hidden h-5 w-px shrink-0 bg-foreground/15 xl:block" aria-hidden />
   const group = (label: string) => (
     <span className="hidden shrink-0 pr-1 pl-1 text-xs font-medium text-muted-foreground sm:inline" aria-hidden>
       {label}
@@ -424,16 +426,16 @@ function StatusTabs({
     <div
       role="tablist"
       aria-label={t.referrals.filterByStatus}
-      className="mb-3 flex items-center gap-0.5 overflow-x-auto rounded-xl bg-muted p-1 md:flex-wrap md:overflow-visible"
+      className="mb-3 flex flex-wrap items-center gap-0.5 rounded-xl bg-muted p-1"
     >
       {tab(undefined, t.referrals.all, total)}
       {/* Each group wraps as a whole on narrow desktops, so no status ends up alone on a line. */}
-      <span role="presentation" className="flex shrink-0 items-center gap-0.5">
+      <span role="presentation" className="contents xl:flex xl:shrink-0 xl:items-center xl:gap-0.5">
         {divider}
         {group(t.referrals.openGroup)}
         {OPEN_STATUSES.map((s) => tab(s, t.status[s], counts?.[s]))}
       </span>
-      <span role="presentation" className="flex shrink-0 items-center gap-0.5">
+      <span role="presentation" className="contents xl:flex xl:shrink-0 xl:items-center xl:gap-0.5">
         {divider}
         {group(t.referrals.closedGroup)}
         {CLOSED_STATUSES.map((s) => tab(s, t.status[s], counts?.[s]))}

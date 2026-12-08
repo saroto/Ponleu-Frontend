@@ -62,7 +62,7 @@ export function UsersPage() {
         <EmptyState>{t.users.none}</EmptyState>
       ) : (
         <div className="rounded-lg border bg-background">
-          <Table>
+          <Table className="table-stack">
             <TableHeader>
               <TableRow>
                 <TableHead>{t.users.col.name}</TableHead>
@@ -75,17 +75,17 @@ export function UsersPage() {
             <TableBody>
               {data?.map((u) => (
                 <TableRow key={u.id} className="cursor-pointer" onClick={() => router.push(paths.user(u.id))}>
-                  <TableCell>
+                  <TableCell data-label={t.users.col.name}>
                     <Link href={paths.user(u.id)} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline focus-visible:underline focus-visible:outline-none">
                       {u.fullName}
                     </Link>
                   </TableCell>
-                  <TableCell className="font-mono text-xs">{u.username}</TableCell>
-                  <TableCell>{label(t.role, u.role)}</TableCell>
-                  <TableCell>
+                  <TableCell data-label={t.users.col.username} className="font-mono text-xs">{u.username}</TableCell>
+                  <TableCell data-label={t.users.col.role}>{label(t.role, u.role)}</TableCell>
+                  <TableCell data-label={t.users.col.status}>
                     <Badge variant={u.active ? 'secondary' : 'outline'}>{u.active ? t.common.active : t.common.inactive}</Badge>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{dateTime(u.createdAt)}</TableCell>
+                  <TableCell data-label={t.users.col.created} className="text-muted-foreground">{dateTime(u.createdAt)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

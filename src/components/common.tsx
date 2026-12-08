@@ -13,7 +13,7 @@ export function NativeSelect({ className, children, ...props }: ComponentProps<'
   return (
     <select
       className={cn(
-        'h-9 rounded-md border border-input bg-background px-2.5 text-sm shadow-xs outline-none',
+        'h-9 max-w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-base shadow-xs md:text-sm outline-none',
         'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50',
         className,
       )}
@@ -28,7 +28,7 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   return (
     <textarea
       className={cn(
-        'min-h-20 w-full rounded-md border border-input bg-background px-2.5 py-2 text-sm shadow-xs outline-none',
+        'min-h-20 w-full rounded-md border border-input bg-background px-2.5 py-2 text-base shadow-xs md:text-sm outline-none',
         'placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50',
         className,
       )}
@@ -120,7 +120,7 @@ export function Pagination({
   const from = total === 0 ? 0 : page * size + 1
   const to = Math.min(total, (page + 1) * size)
   return (
-    <div className="flex items-center justify-between gap-4 pt-4 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4 text-sm text-muted-foreground">
       <span>{t.common.range(from, to, total)}</span>
       <div className="flex items-center gap-2">
         <Button variant="outline" size="sm" disabled={page === 0} onClick={() => onPage(page - 1)}>
