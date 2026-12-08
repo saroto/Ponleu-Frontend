@@ -1,4 +1,5 @@
 import type { ApiEnvelope, FieldViolation, TokenResponse } from './types'
+import { i18n } from '@/i18n'
 
 const BASE = '/api/v1'
 
@@ -156,11 +157,11 @@ async function fetchBlob(path: string): Promise<Blob> {
     if (MOCK_API) {
       const { handleBlob } = await import('ponleu-mock')
       const res = await handleBlob(path, accessToken)
-      if (res.status >= 400) throw new ApiError(res.status, 'HTTP_' + res.status, 'Could not load file')
+      if (res.status >= 400) throw new ApiError(res.status, 'HTTP_' + res.status, i18n().t.errors.fileLoad)
       return res.blob!
     }
     const res = await fetch(buildUrl(path), { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} })
-    if (!res.ok) throw new ApiError(res.status, 'HTTP_' + res.status, 'Could not load file')
+    if (!res.ok) throw new ApiError(res.status, 'HTTP_' + res.status, i18n().t.errors.fileLoad)
     return res.blob()
   }
   if (!accessToken && tokens.hasRefresh()) await refreshSession()
@@ -185,10 +186,19 @@ export const api = {
   public: <T>(method: string, path: string, body?: unknown) => send<T>(method, path, body, false),
 }
 
+/**
+ * User-facing text for an error, in the active language. API errors are translated by their
+ * code; codes the dictionary doesn't know yet show the server's (English) message. Field
+ * violations come from the server's validator and stay as sent.
+ */
 export function errorMessage(err: unknown): string {
+  const { t } = i18n()
   if (err instanceof ApiError) {
+    const message = t.errors[err.code] ?? (err.code.startsWith('HTTP_') && err.status >= 500 ? t.errors.generic : err.message)
     const fields = err.errors.map((e) => `${e.field}: ${e.message}`).join(', ')
-    return fields ? `${err.message} (${fields})` : err.message
+    return fields ? `${message} (${fields})` : message
   }
-  return err instanceof Error ? err.message : 'Something went wrong'
+  // fetch() rejects with a TypeError when the server can't be reached at all.
+  if (err instanceof TypeError) return t.errors.network
+  return err instanceof Error ? err.message : t.errors.generic
 }

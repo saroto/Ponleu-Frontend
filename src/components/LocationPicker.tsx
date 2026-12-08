@@ -1,4 +1,5 @@
 import { NativeSelect } from '@/components/common'
+import { useI18n } from '@/i18n'
 import { useCommunes, useDistricts, useProvinces } from '@/lib/queries'
 
 export interface LocationValue {
@@ -22,6 +23,7 @@ export function LocationPicker({
   depth?: 'district' | 'commune'
   className?: string
 }) {
+  const { t, areaBoth } = useI18n()
   const provinces = useProvinces()
   const districts = useDistricts(value.provinceCode)
   const communes = useCommunes(depth === 'commune' ? value.districtCode : undefined)
@@ -29,43 +31,43 @@ export function LocationPicker({
   return (
     <div className={className ?? 'flex flex-wrap gap-2'}>
       <NativeSelect
-        aria-label="Province"
+        aria-label={t.location.province}
         value={value.provinceCode ?? ''}
         onChange={(e) => onChange({ provinceCode: e.target.value || undefined })}
       >
-        <option value="">All provinces</option>
+        <option value="">{t.location.allProvinces}</option>
         {provinces.data?.map((p) => (
           <option key={p.code} value={p.code}>
-            {p.nameEn} · {p.nameKh}
+            {areaBoth(p)}
           </option>
         ))}
       </NativeSelect>
 
       <NativeSelect
-        aria-label="District"
+        aria-label={t.location.district}
         disabled={!value.provinceCode}
         value={value.districtCode ?? ''}
         onChange={(e) => onChange({ provinceCode: value.provinceCode, districtCode: e.target.value || undefined })}
       >
-        <option value="">All districts</option>
+        <option value="">{t.location.allDistricts}</option>
         {districts.data?.map((d) => (
           <option key={d.code} value={d.code}>
-            {d.nameEn} · {d.nameKh}
+            {areaBoth(d)}
           </option>
         ))}
       </NativeSelect>
 
       {depth === 'commune' && (
         <NativeSelect
-          aria-label="Commune"
+          aria-label={t.location.commune}
           disabled={!value.districtCode}
           value={value.communeCode ?? ''}
           onChange={(e) => onChange({ ...value, communeCode: e.target.value || undefined })}
         >
-          <option value="">All communes</option>
+          <option value="">{t.location.allCommunes}</option>
           {communes.data?.map((c) => (
             <option key={c.code} value={c.code}>
-              {c.nameEn} · {c.nameKh}
+              {areaBoth(c)}
             </option>
           ))}
         </NativeSelect>

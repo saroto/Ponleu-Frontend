@@ -5,10 +5,10 @@ import { PhotoPicker, usePhotoSelection } from '@/components/Evidence'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { humanize } from '@/lib/format'
+import { useI18n } from '@/i18n'
 import { useChangeReferralStatus, useReferral, useUploadEvidence } from '@/lib/queries'
 import type { ReferralStatus, ReferralSummary, ResolutionReason } from '@/lib/types'
-import { ACTION_LABEL, EVIDENCE, EVIDENCE_REQUIRED_FOR, REMARKS_MAX, REMARKS_REQUIRED, RESOLUTION_REASONS_FOR } from '@/lib/workflow'
+import { EVIDENCE, EVIDENCE_REQUIRED_FOR, REMARKS_MAX, REMARKS_REQUIRED, RESOLUTION_REASONS_FOR } from '@/lib/workflow'
 
 /**
  * Moves a referral to `target`. Used by the Actions panel on the detail page and by the
@@ -24,6 +24,7 @@ export function StatusChangeDialog({
   target: ReferralStatus
   onClose: () => void
 }) {
+  const { t } = useI18n()
   const resolving = target === 'RESOLVED'
   const change = useChangeReferralStatus(referral.id)
   const upload = useUploadEvidence(referral.id)
@@ -64,7 +65,7 @@ export function StatusChangeDialog({
       <DialogContent className={resolving ? 'sm:max-w-md' : undefined}>
         <DialogHeader>
           <DialogTitle>
-            {ACTION_LABEL[target]} {referral.referralNumber}
+            {t.moveAction[target]} {referral.referralNumber}
           </DialogTitle>
           <DialogDescription className="flex items-center gap-2 pt-1">
             <StatusBadge status={referral.status} /> <ArrowRight className="size-4" /> <StatusBadge status={target} />
@@ -73,7 +74,7 @@ export function StatusChangeDialog({
         <form id="status-change" className="space-y-3" onSubmit={onSubmit}>
           {reasons && (
             <div className="space-y-1.5">
-              <Label htmlFor="resolutionReason">Reason</Label>
+              <Label htmlFor="resolutionReason">{t.statusDialog.reason}</Label>
               <NativeSelect
                 id="resolutionReason"
                 className="w-full"
@@ -82,11 +83,11 @@ export function StatusChangeDialog({
                 onChange={(e) => setResolutionReason(e.target.value as ResolutionReason)}
               >
                 <option value="" disabled>
-                  Choose a reason…
+                  {t.statusDialog.chooseReason}
                 </option>
                 {reasons.map((r) => (
                   <option key={r} value={r}>
-                    {humanize(r)}
+                    {t.resolutionReason[r]}
                   </option>
                 ))}
               </NativeSelect>
@@ -95,21 +96,20 @@ export function StatusChangeDialog({
 
           {resolving && (
             <div className="space-y-1.5">
-              <Label>Evidence photos{evidenceRequired ? '' : ' (optional)'}</Label>
+              <Label>
+                {t.statusDialog.photos}
+                {!evidenceRequired && <span className="font-normal text-muted-foreground">{t.common.optional}</span>}
+              </Label>
               {detail.isLoading ? (
-                <p className="text-xs text-muted-foreground">Checking photos already attached…</p>
+                <p className="text-xs text-muted-foreground">{t.statusDialog.checking}</p>
               ) : (
                 <>
                   {existing > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      {existing} photo{existing === 1 ? '' : 's'} already attached. Add more if you have them.
-                    </p>
+                    <p className="text-xs text-muted-foreground">{t.statusDialog.alreadyAttached(existing)}</p>
                   )}
                   <PhotoPicker selection={photos} disabled={pending} />
                   {missingEvidence && (
-                    <p className="text-xs font-medium text-destructive">
-                      Add at least one photo from the visit to resolve as &quot;Assessment completed&quot;.
-                    </p>
+                    <p className="text-xs font-medium text-destructive">{t.statusDialog.needPhoto}</p>
                   )}
                 </>
               )}
@@ -117,12 +117,15 @@ export function StatusChangeDialog({
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="statusRemarks">Remarks{remarksRequired ? '' : ' (optional)'}</Label>
+            <Label htmlFor="statusRemarks">
+              {t.statusDialog.remarks}
+              {!remarksRequired && <span className="font-normal text-muted-foreground">{t.common.optional}</span>}
+            </Label>
             <Textarea
               id="statusRemarks"
               required={remarksRequired}
               maxLength={REMARKS_MAX}
-              placeholder={remarksRequired ? 'Explain why, for the next person who opens this referral' : undefined}
+              placeholder={remarksRequired ? t.statusDialog.remarksPlaceholder : undefined}
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
             />
@@ -130,7 +133,7 @@ export function StatusChangeDialog({
         </form>
         <DialogFooter>
           <Button variant="outline" disabled={pending} onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button
             type="submit"
@@ -138,7 +141,7 @@ export function StatusChangeDialog({
             variant={target === 'REJECTED' ? 'destructive' : 'default'}
             disabled={pending || photos.preparing || missingEvidence || (resolving && detail.isLoading)}
           >
-            {upload.isPending ? 'Uploading photos…' : change.isPending ? 'Saving…' : ACTION_LABEL[target]}
+            {upload.isPending ? t.statusDialog.uploadingPhotos : change.isPending ? t.common.saving : t.moveAction[target]}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,10 +1,7 @@
-import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { Guard } from '@/components/Guard'
 import { Skeleton } from '@/components/ui/skeleton'
 import { UsersPage } from '@/views/UsersPage'
-
-export const metadata: Metadata = { title: 'Users' }
 
 export default function Page() {
   return (

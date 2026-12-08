@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, NativeSelect, PageHeader, Pagination } from '@/
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatDateTime, humanize } from '@/lib/format'
+import { useI18n } from '@/i18n'
 import { useAuditLog, useUsers } from '@/lib/queries'
 import {
   AUDIT_ACTIONS,
@@ -30,6 +30,7 @@ const OUTCOME_STYLE: Record<AuditOutcome, string> = {
 /** Read-only view of access_audit_logs (append-only in the DB). Filters live in the URL. */
 export function AuditLogPage() {
   const [params, setParams] = useSearchParamsState()
+  const { t, label, dateTime } = useI18n()
   const action = (params.get('action') as AuditAction | null) ?? undefined
   const resource = (params.get('resource') as AuditResource | null) ?? undefined
   const outcome = (params.get('outcome') as AuditOutcome | null) ?? undefined
@@ -49,21 +50,27 @@ export function AuditLogPage() {
 
   return (
     <>
-      <PageHeader title="Audit log" description="Who logged in, viewed, changed or was refused what. Entries can't be edited or deleted." />
+      <PageHeader title={t.audit.title} description={t.audit.desc} />
 
       <div className="mb-4 flex flex-wrap gap-2">
         <NativeSelect value={userId ?? ''} onChange={(e) => update('user', e.target.value || undefined)}>
-          <option value="">Every user</option>
+          <option value="">{t.audit.everyUser}</option>
           {users.data?.map((u) => (
             <option key={u.id} value={u.id}>
               {u.fullName} ({u.username})
             </option>
           ))}
         </NativeSelect>
-        <Filter label="Every action" values={AUDIT_ACTIONS} value={action} onChange={(v) => update('action', v)} />
-        <Filter label="Every resource" values={AUDIT_RESOURCES} value={resource} onChange={(v) => update('resource', v)} />
-        <Filter label="Every outcome" values={AUDIT_OUTCOMES} value={outcome} onChange={(v) => update('outcome', v)} />
-        {isFetching && !isLoading && <span className="self-center text-xs text-muted-foreground">Updating…</span>}
+        <Filter label={t.audit.everyAction} labels={t.auditAction} values={AUDIT_ACTIONS} value={action} onChange={(v) => update('action', v)} />
+        <Filter
+          label={t.audit.everyResource}
+          labels={t.auditResource}
+          values={AUDIT_RESOURCES}
+          value={resource}
+          onChange={(v) => update('resource', v)}
+        />
+        <Filter label={t.audit.everyOutcome} labels={t.auditOutcome} values={AUDIT_OUTCOMES} value={outcome} onChange={(v) => update('outcome', v)} />
+        {isFetching && !isLoading && <span className="self-center text-xs text-muted-foreground">{t.common.updating}</span>}
       </div>
 
       {error ? (
@@ -71,34 +78,34 @@ export function AuditLogPage() {
       ) : isLoading ? (
         <Skeleton className="h-96" />
       ) : data && data.items.length === 0 ? (
-        <EmptyState>No audit entries match these filters.</EmptyState>
+        <EmptyState>{t.audit.none}</EmptyState>
       ) : (
         <div className="rounded-lg border bg-background">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>When</TableHead>
-                <TableHead>User</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Resource</TableHead>
-                <TableHead>Location</TableHead>
-                <TableHead>Outcome</TableHead>
+                <TableHead>{t.audit.col.when}</TableHead>
+                <TableHead>{t.audit.col.user}</TableHead>
+                <TableHead>{t.audit.col.action}</TableHead>
+                <TableHead>{t.audit.col.resource}</TableHead>
+                <TableHead>{t.audit.col.location}</TableHead>
+                <TableHead>{t.audit.col.outcome}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data?.items.map((e) => (
                 <TableRow key={e.id}>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(e.createdAt)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{dateTime(e.createdAt)}</TableCell>
                   <TableCell>
                     {e.actor ? (
                       <Link href={`/users/${e.actor.id}`} className="hover:underline">
                         {e.actor.fullName}
                       </Link>
                     ) : (
-                      <span className="text-muted-foreground">Anonymous</span>
+                      <span className="text-muted-foreground">{t.audit.anonymous}</span>
                     )}
                   </TableCell>
-                  <TableCell>{humanize(e.action)}</TableCell>
+                  <TableCell>{label(t.auditAction, e.action)}</TableCell>
                   <TableCell>
                     <ResourceCell entry={e} />
                   </TableCell>
@@ -107,7 +114,7 @@ export function AuditLogPage() {
                     {e.villageId != null && ` · v${e.villageId}`}
                   </TableCell>
                   <TableCell>
-                    <Badge className={cn('border-transparent font-medium', OUTCOME_STYLE[e.outcome])}>{humanize(e.outcome)}</Badge>
+                    <Badge className={cn('border-transparent font-medium', OUTCOME_STYLE[e.outcome])}>{label(t.auditOutcome, e.outcome)}</Badge>
                   </TableCell>
                 </TableRow>
               ))}
@@ -125,6 +132,7 @@ export function AuditLogPage() {
 
 /** Links the resource when there's a page for it. SESSION ids and failed-login usernames stay plain text. */
 function ResourceCell({ entry }: { entry: AuditEntry }) {
+  const { t, label: labelOf } = useI18n()
   const id = entry.resourceId
   const to =
     id && /^\d+$/.test(id)
@@ -136,7 +144,7 @@ function ResourceCell({ entry }: { entry: AuditEntry }) {
       : null
   const label = (
     <>
-      {humanize(entry.resource)}
+      {labelOf(t.auditResource, entry.resource)}
       {id && <span className="ml-1 font-mono text-xs text-muted-foreground">{id.length > 12 ? `${id.slice(0, 8)}…` : id}</span>}
     </>
   )
@@ -151,11 +159,13 @@ function ResourceCell({ entry }: { entry: AuditEntry }) {
 
 function Filter<T extends string>({
   label,
+  labels,
   values,
   value,
   onChange,
 }: {
   label: string
+  labels: Record<T, string>
   values: readonly T[]
   value: T | undefined
   onChange: (value: T | undefined) => void
@@ -165,7 +175,7 @@ function Filter<T extends string>({
       <option value="">{label}</option>
       {values.map((v) => (
         <option key={v} value={v}>
-          {humanize(v)}
+          {labels[v]}
         </option>
       ))}
     </NativeSelect>

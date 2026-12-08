@@ -38,17 +38,6 @@ export const REMARKS_REQUIRED: ReadonlySet<ReferralStatus> = new Set(['REJECTED'
 
 export const REMARKS_MAX = 1000
 
-/** Button label for moving *to* a status. */
-export const ACTION_LABEL: Record<ReferralStatus, string> = {
-  PENDING_REVIEW: 'Back to review',
-  APPROVED: 'Approve',
-  IN_ASSESSMENT: 'Start assessment',
-  VERIFICATION_REQUIRED: 'Needs verification',
-  FOLLOW_UP_REQUIRED: 'Needs follow-up',
-  RESOLVED: 'Resolve',
-  REJECTED: 'Reject',
-}
-
 /**
  * Resolving because the assessment was done needs at least one evidence photo on the referral.
  * The other reasons (no assessment needed, already covered) have nothing to photograph.

@@ -5,7 +5,8 @@ import { EmptyState, ErrorState, PageHeader, PriorityBadge, StatusBadge } from '
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/lib/auth'
-import { areaName, formatDateTime, humanize, PRIORITY_STYLE } from '@/lib/format'
+import { useI18n } from '@/i18n'
+import { PRIORITY_STYLE } from '@/lib/format'
 import { useReferrals, useReferralStats } from '@/lib/queries'
 import { PRIORITIES, REFERRAL_STATUSES, type ReferralType } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -17,6 +18,7 @@ import { cn } from '@/lib/utils'
  */
 export function DashboardPage() {
   const { me } = useAuth()
+  const { t, label, area, dateTime } = useI18n()
   const stats = useReferralStats()
   const latest = useReferrals({ size: 8 })
   const s = stats.data
@@ -25,17 +27,14 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`Hello, ${me?.user.fullName ?? ''}`}
-        description={
-          isOfficer
-            ? `Referrals in your ${me?.villages.length ?? 0} assigned village(s).`
-            : 'Referrals across every province.'
-        }
+        title={t.dashboard.hello(me?.user.fullName ?? '')}
+        tabTitle={t.nav.dashboard}
+        description={isOfficer ? t.dashboard.officerScope(me?.villages.length ?? 0) : t.dashboard.allScope}
       />
 
       {isOfficer && me?.villages.length === 0 && (
         <div className="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-          You have no villages assigned yet, so you won&apos;t see any referrals. Ask an admin to assign you.
+          {t.dashboard.noVillages}
         </div>
       )}
 
@@ -46,16 +45,16 @@ export function DashboardPage() {
       )}
 
       <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Open" value={s?.open} to="/referrals" emphasis />
-        <StatCard label="Total" value={s?.total} to="/referrals" />
+        <StatCard label={t.dashboard.open} value={s?.open} to="/referrals" emphasis />
+        <StatCard label={t.dashboard.total} value={s?.total} to="/referrals" />
         <StatCard
-          label="Open, unassigned"
+          label={t.dashboard.openUnassigned}
           value={s && !s.partial ? s.unassigned : undefined}
           unavailable={s?.partial}
           warn={!!s && !s.partial && s.unassigned > 0}
         />
         <StatCard
-          label="Open, urgent"
+          label={t.dashboard.openUrgent}
           value={s && !s.partial ? s.byPriority.URGENT : undefined}
           unavailable={s?.partial}
           warn={!!s && !s.partial && s.byPriority.URGENT > 0}
@@ -64,18 +63,18 @@ export function DashboardPage() {
 
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {REFERRAL_STATUSES.map((status) => (
-          <StatCard key={status} label={humanize(status)} value={s?.byStatus[status]} to={`/referrals?status=${status}`} />
+          <StatCard key={status} label={t.status[status]} value={s?.byStatus[status]} to={`/referrals?status=${status}`} />
         ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Latest referrals</CardTitle>
+            <CardTitle>{t.dashboard.latest}</CardTitle>
           </CardHeader>
           <CardContent className="divide-y">
             {latest.isLoading && <Skeleton className="h-24" />}
-            {latest.data?.items.length === 0 && <EmptyState>No referrals yet. Trigger a data source sync.</EmptyState>}
+            {latest.data?.items.length === 0 && <EmptyState>{t.dashboard.noReferrals}</EmptyState>}
             {latest.data?.items.map((r) => (
               <Link
                 key={r.id}
@@ -84,11 +83,11 @@ export function DashboardPage() {
               >
                 <div>
                   <div className="font-medium">
-                    {r.referralNumber} · {humanize(r.type)}
+                    {r.referralNumber} · {label(t.referralType, r.type)}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {areaName(r.location.commune)}, {areaName(r.location.district)}, {areaName(r.location.province)} ·{' '}
-                    {formatDateTime(r.createdAt)}
+                    {area(r.location.commune)}, {area(r.location.district)}, {area(r.location.province)} ·{' '}
+                    {dateTime(r.createdAt)}
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -102,25 +101,23 @@ export function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Open by priority and type</CardTitle>
+            <CardTitle>{t.dashboard.breakdown}</CardTitle>
           </CardHeader>
           <CardContent>
             {stats.isLoading ? (
               <Skeleton className="h-40" />
             ) : !s || s.partial ? (
-              <p className="text-sm text-muted-foreground">
-                Needs <code className="text-xs">GET /referrals/stats</code>, which the backend doesn&apos;t have yet.
-              </p>
+              <p className="text-sm text-muted-foreground">{t.dashboard.needsStats()}</p>
             ) : (
               <div className="space-y-5">
                 <Breakdown
-                  rows={PRIORITIES.map((p) => ({ label: humanize(p), value: s.byPriority[p], bar: PRIORITY_STYLE[p] }))}
+                  rows={PRIORITIES.map((p) => ({ label: t.priority[p], value: s.byPriority[p], bar: PRIORITY_STYLE[p] }))}
                   total={s.open}
                 />
                 <Breakdown
                   rows={(Object.entries(s.byType) as [ReferralType, number][])
                     .sort((a, b) => b[1] - a[1])
-                    .map(([t, value]) => ({ label: humanize(t), value, bar: 'bg-primary/15' }))}
+                    .map(([type, value]) => ({ label: label(t.referralType, type), value, bar: 'bg-primary/15' }))}
                   total={s.open}
                 />
               </div>
@@ -148,6 +145,7 @@ function StatCard({
   emphasis?: boolean
   warn?: boolean
 }) {
+  const { t } = useI18n()
   const className = cn(
     'rounded-lg border bg-background p-3',
     to && 'transition-colors hover:bg-muted/50',
@@ -157,7 +155,7 @@ function StatCard({
     <>
       <div className="truncate text-xs text-muted-foreground">{label}</div>
       {unavailable ? (
-        <div className="text-2xl font-semibold text-muted-foreground" title="Needs GET /referrals/stats">
+        <div className="text-2xl font-semibold text-muted-foreground" title={t.dashboard.needsStatsShort}>
           —
         </div>
       ) : value === undefined ? (

@@ -2,8 +2,9 @@ import type { ComponentProps, ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useI18n } from '@/i18n'
 import { errorMessage } from '@/lib/api'
-import { humanize, PRIORITY_STYLE, STATUS_STYLE } from '@/lib/format'
+import { PRIORITY_STYLE, STATUS_STYLE } from '@/lib/format'
 import type { Priority, ReferralStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -37,16 +38,38 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
 }
 
 export function StatusBadge({ status }: { status: ReferralStatus }) {
-  return <Badge className={cn('border-transparent font-medium', STATUS_STYLE[status])}>{humanize(status)}</Badge>
+  const { t, label } = useI18n()
+  return <Badge className={cn('border-transparent font-medium', STATUS_STYLE[status])}>{label(t.status, status)}</Badge>
 }
 
 export function PriorityBadge({ priority }: { priority: Priority }) {
-  return <Badge className={cn('border-transparent font-medium', PRIORITY_STYLE[priority])}>{humanize(priority)}</Badge>
+  const { t, label } = useI18n()
+  return <Badge className={cn('border-transparent font-medium', PRIORITY_STYLE[priority])}>{label(t.priority, priority)}</Badge>
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+/**
+ * Browser tab title in the active language. Route metadata can't do it: it's rendered on the
+ * server, which doesn't know the language chosen in this browser. React hoists <title> into <head>.
+ */
+export function DocumentTitle({ title }: { title?: string }) {
+  return <title>{title ? `${title} · Ponleu` : 'Ponleu'}</title>
+}
+
+export function PageHeader({
+  title,
+  tabTitle = title,
+  description,
+  actions,
+}: {
+  title: string
+  /** Browser tab title, when it should differ from the heading. */
+  tabTitle?: string
+  description?: ReactNode
+  actions?: ReactNode
+}) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <DocumentTitle title={tabTitle} />
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
@@ -57,6 +80,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 }
 
 export function ErrorState({ error }: { error: unknown }) {
+  useI18n() // re-render on language change: errorMessage() reads the active language
   return (
     <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
       {errorMessage(error)}
@@ -68,12 +92,14 @@ export function EmptyState({ children }: { children: ReactNode }) {
   return <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">{children}</div>
 }
 
-/** Bilingual name: English with Khmer underneath. */
+/** Bilingual name: the active language's spelling first, the other underneath. */
 export function BiName({ en, kh }: { en?: string | null; kh?: string | null }) {
+  const { locale } = useI18n()
+  const [primary, secondary] = locale === 'km' ? [kh || en, kh && en] : [en || kh, en && kh]
   return (
     <span className="flex flex-col">
-      <span>{en || '—'}</span>
-      {kh && <span className="font-khmer text-xs text-muted-foreground">{kh}</span>}
+      <span>{primary || '—'}</span>
+      {secondary && <span className="text-xs text-muted-foreground">{secondary}</span>}
     </span>
   )
 }
@@ -89,23 +115,20 @@ export function Pagination({
   total: number
   onPage: (page: number) => void
 }) {
+  const { t } = useI18n()
   const pages = Math.max(1, Math.ceil(total / size))
   const from = total === 0 ? 0 : page * size + 1
   const to = Math.min(total, (page + 1) * size)
   return (
     <div className="flex items-center justify-between gap-4 pt-4 text-sm text-muted-foreground">
-      <span>
-        {from}–{to} of {total}
-      </span>
+      <span>{t.common.range(from, to, total)}</span>
       <div className="flex items-center gap-2">
         <Button variant="outline" size="sm" disabled={page === 0} onClick={() => onPage(page - 1)}>
-          <ChevronLeft /> Prev
+          <ChevronLeft /> {t.common.prev}
         </Button>
-        <span>
-          Page {page + 1} / {pages}
-        </span>
+        <span>{t.common.page(page + 1, pages)}</span>
         <Button variant="outline" size="sm" disabled={page + 1 >= pages} onClick={() => onPage(page + 1)}>
-          Next <ChevronRight />
+          {t.common.next} <ChevronRight />
         </Button>
       </div>
     </div>

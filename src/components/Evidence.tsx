@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/lib/auth'
-import { formatDateTime } from '@/lib/format'
+import { useI18n } from '@/i18n'
 import { formatBytes, prepareImage } from '@/lib/images'
 import { useDeleteEvidence, useEvidenceBlob, useUploadEvidence } from '@/lib/queries'
 import type { EvidenceAttachment, ReferralDetail } from '@/lib/types'
@@ -39,6 +39,7 @@ function useObjectUrl(blob?: Blob) {
 
 export function EvidenceCard({ referral }: { referral: ReferralDetail }) {
   const { me, can } = useAuth()
+  const { t } = useI18n()
   const evidence = referral.evidence ?? []
   const editable = can('REFERRAL_UPDATE') && canEditEvidence(referral.status)
   const [uploading, setUploading] = useState(false)
@@ -49,19 +50,17 @@ export function EvidenceCard({ referral }: { referral: ReferralDetail }) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle>Evidence ({evidence.length})</CardTitle>
+        <CardTitle>{t.evidence.title(evidence.length)}</CardTitle>
         {editable && (
           <Button size="sm" variant="outline" disabled={full} onClick={() => setUploading(true)}>
-            <ImagePlus /> Add photos
+            <ImagePlus /> {t.evidence.addPhotos}
           </Button>
         )}
       </CardHeader>
       <CardContent>
         {evidence.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {editable
-              ? 'No photos yet. Add photos from the household visit: resolving with "Assessment completed" needs at least one.'
-              : 'No photos were attached.'}
+            {editable ? t.evidence.emptyEditable : t.evidence.emptyReadonly}
           </p>
         ) : (
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -71,7 +70,7 @@ export function EvidenceCard({ referral }: { referral: ReferralDetail }) {
                   type="button"
                   className="block w-full overflow-hidden rounded-md border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   onClick={() => setViewing(e)}
-                  aria-label={`Open photo ${e.fileName}${e.caption ? `: ${e.caption}` : ''}`}
+                  aria-label={t.evidence.openPhoto(e.caption ? `${e.fileName}: ${e.caption}` : e.fileName)}
                 >
                   <EvidenceImage referralId={referral.id} evidence={e} className="aspect-square w-full object-cover" />
                 </button>
@@ -80,9 +79,7 @@ export function EvidenceCard({ referral }: { referral: ReferralDetail }) {
           </ul>
         )}
         {editable && full && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            This referral has the maximum of {EVIDENCE.maxPerReferral} photos. Remove one to add another.
-          </p>
+          <p className="mt-2 text-xs text-muted-foreground">{t.evidence.full(EVIDENCE.maxPerReferral)}</p>
         )}
       </CardContent>
 
@@ -125,6 +122,7 @@ function EvidenceViewer({
   deletable: boolean
   onClose: () => void
 }) {
+  const { t, dateTime } = useI18n()
   const remove = useDeleteEvidence(referralId)
   const [confirming, setConfirming] = useState(false)
 
@@ -134,7 +132,7 @@ function EvidenceViewer({
         <DialogHeader>
           <DialogTitle className="truncate pr-8">{evidence.caption ?? evidence.fileName}</DialogTitle>
           <DialogDescription>
-            {evidence.uploadedBy?.fullName ?? 'Unknown'} · {formatDateTime(evidence.uploadedAt)} · {evidence.fileName} (
+            {evidence.uploadedBy?.fullName ?? t.common.unknown} · {dateTime(evidence.uploadedAt)} · {evidence.fileName} (
             {formatBytes(evidence.sizeBytes)})
           </DialogDescription>
         </DialogHeader>
@@ -142,19 +140,19 @@ function EvidenceViewer({
         {deletable && (
           <DialogFooter>
             <Button variant="outline" className="text-destructive" onClick={() => setConfirming(true)}>
-              <Trash2 /> Remove photo
+              <Trash2 /> {t.evidence.removePhoto}
             </Button>
           </DialogFooter>
         )}
         {confirming && (
           <ConfirmDialog
-            title="Remove this photo?"
-            confirmLabel="Remove"
+            title={t.evidence.removeTitle}
+            confirmLabel={t.evidence.remove}
             pending={remove.isPending}
             onConfirm={() => remove.mutate(evidence.id, { onSuccess: onClose })}
             onClose={() => setConfirming(false)}
           >
-            <p>The referral history keeps a record that it was removed.</p>
+            <p>{t.evidence.removeBody}</p>
           </ConfirmDialog>
         )}
       </DialogContent>
@@ -163,6 +161,7 @@ function EvidenceViewer({
 }
 
 function UploadEvidenceDialog({ referral, onClose }: { referral: ReferralDetail; onClose: () => void }) {
+  const { t } = useI18n()
   const upload = useUploadEvidence(referral.id)
   const photos = usePhotoSelection(EVIDENCE.maxPerReferral - (referral.evidence?.length ?? 0))
   const [caption, setCaption] = useState('')
@@ -176,17 +175,17 @@ function UploadEvidenceDialog({ referral, onClose }: { referral: ReferralDetail;
     <Dialog open onOpenChange={(open) => !open && !upload.isPending && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Add evidence to {referral.referralNumber}</DialogTitle>
-          <DialogDescription>Photos of the visit, the household or signed forms.</DialogDescription>
+          <DialogTitle>{t.evidence.addTitle(referral.referralNumber)}</DialogTitle>
+          <DialogDescription>{t.evidence.addDesc}</DialogDescription>
         </DialogHeader>
         <form id="upload-evidence" className="space-y-3" onSubmit={onSubmit}>
           <PhotoPicker selection={photos} disabled={upload.isPending} />
           <div className="space-y-1.5">
-            <Label htmlFor="evidenceCaption">Caption (optional)</Label>
+            <Label htmlFor="evidenceCaption">{t.evidence.caption}</Label>
             <Input
               id="evidenceCaption"
               maxLength={EVIDENCE.captionMax}
-              placeholder="e.g. Household visit, 3 Dec"
+              placeholder={t.evidence.captionPlaceholder}
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
             />
@@ -194,10 +193,10 @@ function UploadEvidenceDialog({ referral, onClose }: { referral: ReferralDetail;
         </form>
         <DialogFooter>
           <Button variant="outline" disabled={upload.isPending} onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button type="submit" form="upload-evidence" disabled={upload.isPending || photos.preparing || photos.files.length === 0}>
-            {upload.isPending ? 'Uploading…' : `Upload ${photos.files.length || ''} photo${photos.files.length === 1 ? '' : 's'}`}
+            {upload.isPending ? t.evidence.uploading : t.evidence.upload(photos.files.length)}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -219,6 +218,7 @@ export interface PhotoSelection {
 
 /** Selected photos, downscaled on pick. `capacity` is how many the referral can still take. */
 export function usePhotoSelection(capacity: number): PhotoSelection {
+  const { t } = useI18n()
   const [files, setFiles] = useState<File[]>([])
   const [preparing, setPreparing] = useState(false)
   const remaining = Math.max(0, Math.min(MAX_PER_BATCH, capacity) - files.length)
@@ -226,23 +226,23 @@ export function usePhotoSelection(capacity: number): PhotoSelection {
   const add = useCallback(
     async (picked: File[]) => {
       if (picked.length > remaining) {
-        toast.error(remaining === 0 ? 'No more photos can be added' : `Only ${remaining} more photo${remaining === 1 ? '' : 's'} can be added`)
+        toast.error(remaining === 0 ? t.evidence.noMore : t.evidence.onlyMore(remaining))
         picked = picked.slice(0, remaining)
       }
       setPreparing(true)
       try {
         const results = await Promise.allSettled(
           picked.map((file) => {
-            if (!file.type.startsWith('image/')) return Promise.reject(new Error(`${file.name} is not an image`))
+            if (!file.type.startsWith('image/')) return Promise.reject(new Error(t.evidence.notImage(file.name)))
             if (file.size > EVIDENCE.maxPickBytes)
-              return Promise.reject(new Error(`${file.name} is larger than ${formatBytes(EVIDENCE.maxPickBytes)}`))
+              return Promise.reject(new Error(t.evidence.tooLarge(file.name, formatBytes(EVIDENCE.maxPickBytes))))
             return prepareImage(file)
           }),
         )
         const ok: File[] = []
         for (const r of results) {
-          if (r.status === 'rejected') toast.error(r.reason instanceof Error ? r.reason.message : 'Could not read the photo')
-          else if (r.value.size > EVIDENCE.maxBytes) toast.error(`${r.value.name} is still over ${formatBytes(EVIDENCE.maxBytes)}`)
+          if (r.status === 'rejected') toast.error(r.reason instanceof Error ? r.reason.message : t.evidence.unreadable)
+          else if (r.value.size > EVIDENCE.maxBytes) toast.error(t.evidence.stillOver(r.value.name, formatBytes(EVIDENCE.maxBytes)))
           else ok.push(r.value)
         }
         setFiles((prev) => [...prev, ...ok])
@@ -250,7 +250,7 @@ export function usePhotoSelection(capacity: number): PhotoSelection {
         setPreparing(false)
       }
     },
-    [remaining],
+    [remaining, t],
   )
 
   const remove = useCallback((index: number) => setFiles((prev) => prev.filter((_, i) => i !== index)), [])
@@ -259,6 +259,7 @@ export function usePhotoSelection(capacity: number): PhotoSelection {
 }
 
 export function PhotoPicker({ selection, disabled }: { selection: PhotoSelection; disabled?: boolean }) {
+  const { t } = useI18n()
   const input = useRef<HTMLInputElement>(null)
   const { files, preparing, remaining, add, remove } = selection
 
@@ -274,7 +275,7 @@ export function PhotoPicker({ selection, disabled }: { selection: PhotoSelection
                 disabled={disabled}
                 className="absolute top-1 right-1 rounded-full bg-background/90 p-0.5 shadow outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 onClick={() => remove(i)}
-                aria-label={`Remove ${file.name}`}
+                aria-label={t.evidence.removeFile(file.name)}
               >
                 <X className="size-3.5" />
               </button>
@@ -302,9 +303,9 @@ export function PhotoPicker({ selection, disabled }: { selection: PhotoSelection
         onClick={() => input.current?.click()}
       >
         {preparing ? <Loader2 className="animate-spin" /> : <Camera />}
-        {preparing ? 'Preparing…' : files.length ? 'Add more photos' : 'Take or choose photos'}
+        {preparing ? t.evidence.preparing : files.length ? t.evidence.addMore : t.evidence.takeOrChoose}
       </Button>
-      <p className="text-xs text-muted-foreground">JPEG, PNG or WebP. Photos are resized before upload to save data.</p>
+      <p className="text-xs text-muted-foreground">{t.evidence.hint}</p>
     </div>
   )
 }

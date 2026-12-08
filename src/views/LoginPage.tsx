@@ -2,10 +2,13 @@
 
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { Preferences } from '@/components/Preferences'
+import { DocumentTitle } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useI18n } from '@/i18n'
 import { errorMessage, MOCK_API } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { safeRedirect } from '@/lib/navigation'
@@ -15,11 +18,13 @@ const MockAccounts = lazy(() => import('ponleu-mock').then((m) => ({ default: m.
 
 export function LoginPage() {
   const { me, login } = useAuth()
+  const { t } = useI18n()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  // Keep the error itself, not its text, so it follows a language switch.
+  const [error, setError] = useState<unknown>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const from = safeRedirect(searchParams.get('from'))
@@ -38,14 +43,16 @@ export function LoginPage() {
       await login(username.trim(), password)
       router.replace(from)
     } catch (err) {
-      setError(errorMessage(err))
+      setError(err)
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <div className="grid min-h-svh place-items-center bg-muted/40 px-4">
+    <div className="relative grid min-h-svh place-items-center bg-muted/40 px-4">
+      <DocumentTitle title={t.login.signIn} />
+      <Preferences className="absolute top-3 right-3" />
       <Card className="w-full max-w-sm">
         <CardHeader>
           <div className="mb-2 grid size-10 place-items-center rounded-lg bg-primary text-lg font-bold text-primary-foreground">
@@ -53,13 +60,13 @@ export function LoginPage() {
           </div>
           <CardTitle className="text-xl">Ponleu</CardTitle>
           <CardDescription>
-            <span className="font-khmer">ពន្លឺ</span> · Sign in to review household referrals
+            <span className="font-khmer">ពន្លឺ</span> · {t.login.subtitle}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form className="space-y-4" onSubmit={onSubmit}>
             <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
+              <Label htmlFor="username">{t.login.username}</Label>
               <Input
                 id="username"
                 autoComplete="username"
@@ -70,7 +77,7 @@ export function LoginPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">{t.login.password}</Label>
               <Input
                 id="password"
                 type="password"
@@ -80,9 +87,9 @@ export function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error != null && <p className="text-sm text-destructive">{errorMessage(error)}</p>}
             <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting ? 'Signing in…' : 'Sign in'}
+              {submitting ? t.login.signingIn : t.login.signIn}
             </Button>
           </form>
           {MOCK_API && (

@@ -13,13 +13,16 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAuth } from '@/lib/auth'
-import { formatDateTime, humanize } from '@/lib/format'
+import { useI18n } from '@/i18n'
 import { useCreateUser, useUsers } from '@/lib/queries'
 import { manageableRoles } from '@/lib/roles'
 import type { Role } from '@/lib/types'
 
+const ROLES: Role[] = ['SUPER_ADMIN', 'ADMIN', 'OFFICER']
+
 export function UsersPage() {
   const { me, can } = useAuth()
+  const { t, label, dateTime } = useI18n()
   const router = useRouter()
   const [role, setRole] = useState<Role | ''>('')
   const [creating, setCreating] = useState(false)
@@ -28,12 +31,12 @@ export function UsersPage() {
   return (
     <>
       <PageHeader
-        title="Users"
-        description="Officers only see referrals in villages assigned to them."
+        title={t.users.title}
+        description={t.users.desc}
         actions={
           can('USER_MANAGE') && (
             <Button onClick={() => setCreating(true)}>
-              <Plus /> New user
+              <Plus /> {t.users.newUser}
             </Button>
           )
         }
@@ -41,10 +44,12 @@ export function UsersPage() {
 
       <div className="mb-4">
         <NativeSelect value={role} onChange={(e) => setRole(e.target.value as Role | '')}>
-          <option value="">All roles</option>
-          <option value="SUPER_ADMIN">Super admin</option>
-          <option value="ADMIN">Admin</option>
-          <option value="OFFICER">Officer</option>
+          <option value="">{t.users.allRoles}</option>
+          {ROLES.map((r) => (
+            <option key={r} value={r}>
+              {t.role[r]}
+            </option>
+          ))}
         </NativeSelect>
       </div>
 
@@ -53,17 +58,17 @@ export function UsersPage() {
       ) : isLoading ? (
         <Skeleton className="h-64" />
       ) : data?.length === 0 ? (
-        <EmptyState>No users.</EmptyState>
+        <EmptyState>{t.users.none}</EmptyState>
       ) : (
         <div className="rounded-lg border bg-background">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Username</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Created</TableHead>
+                <TableHead>{t.users.col.name}</TableHead>
+                <TableHead>{t.users.col.username}</TableHead>
+                <TableHead>{t.users.col.role}</TableHead>
+                <TableHead>{t.users.col.status}</TableHead>
+                <TableHead>{t.users.col.created}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -75,11 +80,11 @@ export function UsersPage() {
                     </Link>
                   </TableCell>
                   <TableCell className="font-mono text-xs">{u.username}</TableCell>
-                  <TableCell>{humanize(u.role)}</TableCell>
+                  <TableCell>{label(t.role, u.role)}</TableCell>
                   <TableCell>
-                    <Badge variant={u.active ? 'secondary' : 'outline'}>{u.active ? 'Active' : 'Inactive'}</Badge>
+                    <Badge variant={u.active ? 'secondary' : 'outline'}>{u.active ? t.common.active : t.common.inactive}</Badge>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">{formatDateTime(u.createdAt)}</TableCell>
+                  <TableCell className="text-muted-foreground">{dateTime(u.createdAt)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -108,6 +113,7 @@ function CreateUserDialog({
   roles: Role[]
   onCreated: (id: number) => void
 }) {
+  const { t } = useI18n()
   const create = useCreateUser()
   const [form, setForm] = useState({ username: '', fullName: '', password: '', role: 'OFFICER' as Role })
 
@@ -126,11 +132,11 @@ function CreateUserDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New user</DialogTitle>
+          <DialogTitle>{t.users.newUser}</DialogTitle>
         </DialogHeader>
         <form id="create-user" className="space-y-3" onSubmit={onSubmit}>
           <div className="space-y-1.5">
-            <Label htmlFor="fullName">Full name</Label>
+            <Label htmlFor="fullName">{t.users.fullName}</Label>
             <Input
               id="fullName"
               required
@@ -140,18 +146,18 @@ function CreateUserDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="newUsername">Username</Label>
+            <Label htmlFor="newUsername">{t.users.username}</Label>
             <Input
               id="newUsername"
               required
               pattern="[a-z0-9._\-]{3,64}"
-              title="3–64 characters: lowercase letters, digits, . _ -"
+              title={t.users.usernameHint}
               value={form.username}
               onChange={(e) => setForm({ ...form, username: e.target.value })}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="newPassword">Password</Label>
+            <Label htmlFor="newPassword">{t.users.password}</Label>
             <Input
               id="newPassword"
               type="password"
@@ -163,7 +169,7 @@ function CreateUserDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="newRole">Role</Label>
+            <Label htmlFor="newRole">{t.users.role}</Label>
             <NativeSelect
               id="newRole"
               className="w-full"
@@ -172,7 +178,7 @@ function CreateUserDialog({
             >
               {roles.map((r) => (
                 <option key={r} value={r}>
-                  {humanize(r)}
+                  {t.role[r]}
                 </option>
               ))}
             </NativeSelect>
@@ -180,10 +186,10 @@ function CreateUserDialog({
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button type="submit" form="create-user" disabled={create.isPending}>
-            {create.isPending ? 'Creating…' : 'Create user'}
+            {create.isPending ? t.users.creating : t.users.create}
           </Button>
         </DialogFooter>
       </DialogContent>

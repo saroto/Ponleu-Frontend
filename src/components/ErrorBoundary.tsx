@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { useI18n } from '@/i18n'
 
 /**
  * Catches render errors so one broken page doesn't blank the whole app.
@@ -20,20 +21,22 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   }
 
   render() {
-    if (!this.state.error) return this.props.children
-    return (
-      <div role="alert" className="mx-auto max-w-md rounded-lg border border-destructive/30 bg-background p-6 text-center">
-        <h2 className="font-semibold">Something went wrong on this page</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Your other work is safe. Reload to try again, or go back to the previous page.
-        </p>
-        <div className="mt-4 flex justify-center gap-2">
-          <Button variant="outline" onClick={() => window.history.back()}>
-            Go back
-          </Button>
-          <Button onClick={() => window.location.reload()}>Reload</Button>
-        </div>
-      </div>
-    )
+    return this.state.error ? <ErrorFallback /> : this.props.children
   }
+}
+
+function ErrorFallback() {
+  const { t } = useI18n()
+  return (
+    <div role="alert" className="mx-auto max-w-md rounded-lg border border-destructive/30 bg-background p-6 text-center">
+      <h2 className="font-semibold">{t.shell.crashTitle}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{t.shell.crashBody}</p>
+      <div className="mt-4 flex justify-center gap-2">
+        <Button variant="outline" onClick={() => window.history.back()}>
+          {t.shell.goBack}
+        </Button>
+        <Button onClick={() => window.location.reload()}>{t.shell.reload}</Button>
+      </div>
+    </div>
+  )
 }

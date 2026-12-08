@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { i18n, type Dictionary } from '@/i18n'
 import { api, ApiError, errorMessage } from './api'
 import {
   REFERRAL_STATUSES,
@@ -103,13 +104,17 @@ export const useReferralStats = (filters: StatsFilters = {}) =>
     placeholderData: keepPreviousData,
   })
 
+/** Success toast text, picked when the toast shows so it's in the language active at that moment. */
+type ToastText = (t: Dictionary) => string
+const notify = (text: ToastText) => toast.success(text(i18n().t))
+
 /** Referral writes return the fresh detail: put it in the cache and refresh lists/stats. */
-function useReferralMutation<V>(fn: (vars: V) => Promise<ReferralDetail>, success: string) {
+function useReferralMutation<V>(fn: (vars: V) => Promise<ReferralDetail>, success: ToastText) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
     onSuccess: (detail) => {
-      toast.success(success)
+      notify(success)
       qc.setQueryData(['referral', detail.id], detail)
       qc.invalidateQueries({ queryKey: ['referrals'] })
       qc.invalidateQueries({ queryKey: ['audit'] })
@@ -127,17 +132,17 @@ function useReferralMutation<V>(fn: (vars: V) => Promise<ReferralDetail>, succes
 export const useChangeReferralStatus = (id: number) =>
   useReferralMutation(
     (body: ChangeStatusRequest) => api.post<ReferralDetail>(`/referrals/${id}/status`, body),
-    'Status updated',
+    (t) => t.toast.statusUpdated,
   )
 
 export const useAssignReferral = (id: number) =>
   useReferralMutation(
     (body: AssignReferralRequest) => api.put<ReferralDetail>(`/referrals/${id}/assignment`, body),
-    'Assignment updated',
+    (t) => t.toast.assignmentUpdated,
   )
 
 export const useCommentReferral = (id: number) =>
-  useReferralMutation((body: CommentRequest) => api.post<ReferralDetail>(`/referrals/${id}/comments`, body), 'Comment added')
+  useReferralMutation((body: CommentRequest) => api.post<ReferralDetail>(`/referrals/${id}/comments`, body), (t) => t.toast.commentAdded)
 
 /** One request per photo (the endpoint takes a single file), returning the detail after the last. */
 export const useUploadEvidence = (id: number) =>
@@ -149,14 +154,14 @@ export const useUploadEvidence = (id: number) =>
       if (caption) form.append('caption', caption)
       detail = await api.upload<ReferralDetail>(`/referrals/${id}/evidence`, form)
     }
-    if (!detail) throw new Error('No photos selected')
+    if (!detail) throw new Error(i18n().t.toast.noPhotos)
     return detail
-  }, 'Evidence uploaded')
+  }, (t) => t.toast.evidenceUploaded)
 
 export const useDeleteEvidence = (id: number) =>
   useReferralMutation(
     (evidenceId: number) => api.delete<ReferralDetail>(`/referrals/${id}/evidence/${evidenceId}`),
-    'Photo removed',
+    (t) => t.toast.photoRemoved,
   )
 
 /** Evidence files never change once uploaded, so a fetched blob is good until it's evicted. */
@@ -183,12 +188,12 @@ export const useVillageAssignments = (communeCode?: string) =>
   })
 
 /** Shared mutation plumbing: toast on success/error and refresh the user data. */
-function useUserMutation<V, R = unknown>(fn: (vars: V) => Promise<R>, success: string) {
+function useUserMutation<V, R = unknown>(fn: (vars: V) => Promise<R>, success: ToastText) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
     onSuccess: () => {
-      toast.success(success)
+      notify(success)
       qc.invalidateQueries({ queryKey: ['users'] })
       qc.invalidateQueries({ queryKey: ['user'] })
       qc.invalidateQueries({ queryKey: ['village-assignments'] })
@@ -198,32 +203,32 @@ function useUserMutation<V, R = unknown>(fn: (vars: V) => Promise<R>, success: s
 }
 
 export const useCreateUser = () =>
-  useUserMutation((body: CreateUserRequest) => api.post<UserResponse>('/admin/users', body), 'User created')
+  useUserMutation((body: CreateUserRequest) => api.post<UserResponse>('/admin/users', body), (t) => t.toast.userCreated)
 
 export const useSetUserActive = () =>
   useUserMutation(
     ({ id, active }: { id: number; active: boolean }) => api.patch(`/admin/users/${id}/status`, { active }),
-    'Status updated',
+    (t) => t.toast.userStatusUpdated,
   )
 
 export const useAssignCommunes = () =>
   useUserMutation(
     ({ id, communeCodes }: { id: number; communeCodes: string[] }) =>
       api.post(`/admin/users/${id}/communes`, { communeCodes }),
-    'Every village in the commune assigned',
+    (t) => t.toast.communeAssigned,
   )
 
 export const useReplaceVillages = () =>
   useUserMutation(
     ({ id, communeCode, villageIds }: { id: number; communeCode: string; villageIds: number[] }) =>
       api.put(`/admin/users/${id}/villages`, { villageIds }, { communeCode }),
-    'Villages updated',
+    (t) => t.toast.villagesUpdated,
   )
 
 export const useRevokeVillage = () =>
   useUserMutation(
     ({ id, villageId }: { id: number; villageId: number }) => api.delete(`/admin/users/${id}/villages/${villageId}`),
-    'Village revoked',
+    (t) => t.toast.villageRevoked,
   )
 
 // ---- sources & jobs ---------------------------------------------------------------
@@ -235,7 +240,7 @@ export const useSyncSource = () => {
   return useMutation({
     mutationFn: (code: string) => api.post<SyncTriggered>(`/admin/sources/${code}/sync`),
     onSuccess: (data) => {
-      toast.success(`Sync queued for ${data.sourceCode} (${data.jobsQueued} job${data.jobsQueued === 1 ? '' : 's'})`)
+      notify((t) => t.toast.syncQueued(data.sourceCode, data.jobsQueued))
       qc.invalidateQueries({ queryKey: ['sources'] })
       qc.invalidateQueries({ queryKey: ['jobs'] })
     },
@@ -255,7 +260,7 @@ export const useRetryJob = () => {
   return useMutation({
     mutationFn: (id: number) => api.post<JobView>(`/admin/jobs/${id}/retry`),
     onSuccess: (job) => {
-      toast.success(`Job #${job.id} queued again`)
+      notify((t) => t.toast.jobRequeued(job.id))
       qc.invalidateQueries({ queryKey: ['jobs'] })
     },
     onError: (err) => toast.error(errorMessage(err)),

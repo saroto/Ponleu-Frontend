@@ -5,24 +5,26 @@ import { Suspense, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { Preferences } from '@/components/Preferences'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
+import { useI18n, type Dictionary } from '@/i18n'
 import { useAuth } from '@/lib/auth'
-import { humanize } from '@/lib/format'
 import type { Permission } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-const NAV: { to: string; label: string; icon: typeof Users; permission: Permission }[] = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'REFERRAL_VIEW' },
-  { to: '/referrals', label: 'Referrals', icon: ClipboardList, permission: 'REFERRAL_VIEW' },
-  { to: '/users', label: 'Users', icon: Users, permission: 'USER_VIEW' },
-  { to: '/sources', label: 'Data sources', icon: Database, permission: 'SOURCE_VIEW' },
-  { to: '/jobs', label: 'Jobs', icon: ListRestart, permission: 'JOB_VIEW' },
-  { to: '/audit', label: 'Audit log', icon: ShieldCheck, permission: 'AUDIT_VIEW' },
+const NAV: { to: string; label: keyof Dictionary['nav']; icon: typeof Users; permission: Permission }[] = [
+  { to: '/dashboard', label: 'dashboard', icon: LayoutDashboard, permission: 'REFERRAL_VIEW' },
+  { to: '/referrals', label: 'referrals', icon: ClipboardList, permission: 'REFERRAL_VIEW' },
+  { to: '/users', label: 'users', icon: Users, permission: 'USER_VIEW' },
+  { to: '/sources', label: 'sources', icon: Database, permission: 'SOURCE_VIEW' },
+  { to: '/jobs', label: 'jobs', icon: ListRestart, permission: 'JOB_VIEW' },
+  { to: '/audit', label: 'audit', icon: ShieldCheck, permission: 'AUDIT_VIEW' },
 ]
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { me, can, logout } = useAuth()
+  const { t, label } = useI18n()
   const items = NAV.filter((item) => can(item.permission))
 
   return (
@@ -34,7 +36,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <div className="leading-tight">
             <div className="font-semibold">Ponleu</div>
-            <div className="font-khmer text-xs text-muted-foreground">ពន្លឺ · Referral engine</div>
+            <div className="text-xs text-muted-foreground">
+              <span className="font-khmer">ពន្លឺ</span> · {t.brand.tagline}
+            </div>
           </div>
         </div>
 
@@ -51,21 +55,27 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="px-2 pb-2">
             <div className="truncate text-sm font-medium">{me?.user.fullName}</div>
             <div className="text-xs text-muted-foreground">
-              {me?.user.username} · {humanize(me?.user.role)}
+              {me?.user.username} · {label(t.role, me?.user.role)}
             </div>
           </div>
-          <Button variant="ghost" size="sm" className="w-full justify-start" onClick={logout}>
-            <LogOut /> Log out
-          </Button>
+          <div className="flex items-center justify-between gap-1">
+            <Button variant="ghost" size="sm" className="justify-start" onClick={logout}>
+              <LogOut /> {t.nav.logOut}
+            </Button>
+            <Preferences />
+          </div>
         </div>
       </aside>
 
       <main className="min-w-0 flex-1 p-4 md:p-8">
-        <div className="mb-4 flex items-center justify-between md:hidden">
-          <span className="text-sm text-muted-foreground">{me?.user.fullName}</span>
-          <Button variant="ghost" size="sm" onClick={logout}>
-            <LogOut /> Log out
-          </Button>
+        <div className="mb-4 flex items-center justify-between gap-2 md:hidden">
+          <span className="truncate text-sm text-muted-foreground">{me?.user.fullName}</span>
+          <div className="flex items-center gap-1">
+            <Preferences />
+            <Button variant="ghost" size="sm" onClick={logout}>
+              <LogOut /> {t.nav.logOut}
+            </Button>
+          </div>
         </div>
         <Suspense fallback={<Skeleton className="h-96" />}>
           <RouteErrorBoundary>{children}</RouteErrorBoundary>
@@ -85,6 +95,7 @@ function ActiveNavItem({ item }: { item: NavEntry }) {
 }
 
 function NavItem({ item: { to, label, icon: Icon }, active }: { item: NavEntry; active: boolean }) {
+  const { t } = useI18n()
   return (
     <Link
       href={to}
@@ -95,7 +106,7 @@ function NavItem({ item: { to, label, icon: Icon }, active }: { item: NavEntry; 
       )}
     >
       <Icon className="size-4" />
-      {label}
+      {t.nav[label]}
     </Link>
   )
 }

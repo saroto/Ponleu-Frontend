@@ -130,3 +130,16 @@
     @apply font-sans;
     }
 }
+/*
+ * Khmer: stacked subscript consonants and vowels above/below the line need taller lines than Latin,
+ * or they collide and get clipped. Tailwind's text-* utilities read these variables.
+ */
+html:lang(km) {
+  --text-xs--line-height: 1.7;
+  --text-sm--line-height: 1.75;
+  --text-base--line-height: 1.8;
+}
+/* Labels, card titles and the like use tight leading that suits Latin only. */
+html:lang(km) :is(.leading-none, .leading-tight, .leading-snug) {
+  line-height: 1.5;
+}

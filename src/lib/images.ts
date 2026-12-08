@@ -1,3 +1,4 @@
+import { i18n } from '@/i18n'
 import { EVIDENCE } from './workflow'
 
 const MAX_EDGE = 1600
@@ -16,7 +17,7 @@ export async function prepareImage(file: File): Promise<File> {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   } catch {
     if (EVIDENCE.contentTypes.includes(file.type)) return file
-    throw new Error(`${file.name}: this image format isn't supported. Use JPEG, PNG or WebP.`)
+    throw new Error(i18n().t.evidence.unsupported(file.name))
   }
   try {
     const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height))

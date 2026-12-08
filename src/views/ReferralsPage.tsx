@@ -19,16 +19,18 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAuth } from '@/lib/auth'
-import { areaName, formatDateTime, humanize } from '@/lib/format'
+import { useI18n } from '@/i18n'
+import { STATUS_DOT } from '@/lib/format'
 import { useReferrals, useReferralStats } from '@/lib/queries'
 import { REFERRAL_STATUSES, type ReferralStatus, type ReferralSummary } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { ACTION_LABEL, isClosed, TRANSITIONS } from '@/lib/workflow'
+import { isClosed, TRANSITIONS } from '@/lib/workflow'
 
 const PAGE_SIZE = 20
 
 export function ReferralsPage() {
   const { me, can } = useAuth()
+  const { t, label, area, areaBoth, dateTime } = useI18n()
   const router = useRouter()
   const [params, setParams] = useSearchParamsState()
 
@@ -52,9 +54,9 @@ export function ReferralsPage() {
   // Officers may only filter by communes they're assigned to (else 403 LOCATION_OUT_OF_SCOPE).
   const officerCommunes = useMemo(() => {
     const seen = new Map<string, string>()
-    me?.villages.forEach((v) => seen.set(v.commune.code, `${v.commune.nameEn} · ${v.district.nameEn}`))
+    me?.villages.forEach((v) => seen.set(v.commune.code, `${areaBoth(v.commune)} · ${area(v.district)}`))
     return [...seen.entries()]
-  }, [me])
+  }, [me, area, areaBoth])
 
   function update(next: Record<string, string | undefined>) {
     const merged = new URLSearchParams(params)
@@ -69,12 +71,8 @@ export function ReferralsPage() {
   return (
     <>
       <PageHeader
-        title="Referrals"
-        description={
-          can('PERSON_DATA_VIEW')
-            ? 'Households flagged for follow-up in your villages.'
-            : 'All referrals. Personal data is masked for administrators.'
-        }
+        title={t.referrals.title}
+        description={can('PERSON_DATA_VIEW') ? t.referrals.descOfficer : t.referrals.descAdmin}
       />
 
       <StatusTabs
@@ -92,7 +90,7 @@ export function ReferralsPage() {
           />
         ) : (
           <NativeSelect value={communeCode ?? ''} onChange={(e) => update({ commune: e.target.value || undefined })}>
-            <option value="">All my communes</option>
+            <option value="">{t.referrals.allMyCommunes}</option>
             {officerCommunes.map(([code, label]) => (
               <option key={code} value={code}>
                 {label}
@@ -100,7 +98,7 @@ export function ReferralsPage() {
             ))}
           </NativeSelect>
         )}
-        {isFetching && !isLoading && <span className="self-center text-xs text-muted-foreground">Updating…</span>}
+        {isFetching && !isLoading && <span className="self-center text-xs text-muted-foreground">{t.common.updating}</span>}
       </div>
 
       {error ? (
@@ -108,20 +106,20 @@ export function ReferralsPage() {
       ) : isLoading ? (
         <Skeleton className="h-96" />
       ) : data && data.items.length === 0 ? (
-        <EmptyState>No referrals match these filters.</EmptyState>
+        <EmptyState>{t.referrals.noMatch}</EmptyState>
       ) : (
         <div className="rounded-lg border bg-background">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Referral</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Priority</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Household</TableHead>
-                <TableHead>Location</TableHead>
-                <TableHead>Officer</TableHead>
-                <TableHead>Created</TableHead>
+                <TableHead>{t.referrals.col.referral}</TableHead>
+                <TableHead>{t.referrals.col.type}</TableHead>
+                <TableHead>{t.referrals.col.priority}</TableHead>
+                <TableHead>{t.referrals.col.status}</TableHead>
+                <TableHead>{t.referrals.col.household}</TableHead>
+                <TableHead>{t.referrals.col.location}</TableHead>
+                <TableHead>{t.referrals.col.officer}</TableHead>
+                <TableHead>{t.referrals.col.created}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -133,7 +131,7 @@ export function ReferralsPage() {
                       {r.referralNumber}
                     </Link>
                   </TableCell>
-                  <TableCell>{humanize(r.type)}</TableCell>
+                  <TableCell>{label(t.referralType, r.type)}</TableCell>
                   <TableCell>
                     <PriorityBadge priority={r.priority} />
                   </TableCell>
@@ -149,13 +147,13 @@ export function ReferralsPage() {
                   </TableCell>
                   <TableCell className="font-mono text-xs">{r.householdReference ?? '—'}</TableCell>
                   <TableCell>
-                    <div>{r.village ? areaName(r.village) : areaName(r.location.commune)}</div>
+                    <div>{area(r.village ?? r.location.commune)}</div>
                     <div className="text-xs text-muted-foreground">
-                      {areaName(r.location.district)}, {areaName(r.location.province)}
+                      {area(r.location.district)}, {area(r.location.province)}
                     </div>
                   </TableCell>
-                  <TableCell>{r.assignedOfficer?.fullName ?? <span className="text-muted-foreground">Unassigned</span>}</TableCell>
-                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(r.createdAt)}</TableCell>
+                  <TableCell>{r.assignedOfficer?.fullName ?? <span className="text-muted-foreground">{t.common.unassigned}</span>}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{dateTime(r.createdAt)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -184,6 +182,7 @@ function StatusTabs({
   total?: number
   onSelect: (status: ReferralStatus | undefined) => void
 }) {
+  const { t } = useI18n()
   const tab = (key: ReferralStatus | undefined, label: string, count?: number) => (
     <button
       key={key ?? 'all'}
@@ -203,37 +202,28 @@ function StatusTabs({
     </button>
   )
   return (
-    <div role="tablist" aria-label="Filter by status" className="mb-3 flex gap-2 overflow-x-auto pb-1">
-      {tab(undefined, 'All', total)}
-      {REFERRAL_STATUSES.map((s) => tab(s, humanize(s), counts?.[s]))}
+    <div role="tablist" aria-label={t.referrals.filterByStatus} className="mb-3 flex gap-2 overflow-x-auto pb-1">
+      {tab(undefined, t.referrals.all, total)}
+      {REFERRAL_STATUSES.map((s) => tab(s, t.status[s], counts?.[s]))}
     </div>
   )
 }
 
-const STATUS_DOT: Record<ReferralStatus, string> = {
-  PENDING_REVIEW: 'bg-amber-500',
-  APPROVED: 'bg-sky-500',
-  IN_ASSESSMENT: 'bg-indigo-500',
-  VERIFICATION_REQUIRED: 'bg-orange-500',
-  FOLLOW_UP_REQUIRED: 'bg-purple-500',
-  RESOLVED: 'bg-emerald-500',
-  REJECTED: 'bg-zinc-400',
-}
-
 /** The row's status badge as a menu of the moves the state machine allows from it. */
 function StatusMenu({ referral, onMove }: { referral: ReferralSummary; onMove: (target: ReferralStatus) => void }) {
+  const { t } = useI18n()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         className="inline-flex items-center gap-0.5 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        aria-label={`${humanize(referral.status)}. Change status of ${referral.referralNumber}`}
+        aria-label={t.referrals.changeStatusOf(t.status[referral.status], referral.referralNumber)}
       >
         <StatusBadge status={referral.status} />
         <ChevronDown className="size-3.5 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-auto min-w-44">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Move to</DropdownMenuLabel>
+          <DropdownMenuLabel>{t.referrals.moveTo}</DropdownMenuLabel>
           {TRANSITIONS[referral.status].map((target) => (
             <DropdownMenuItem
               key={target}
@@ -241,7 +231,7 @@ function StatusMenu({ referral, onMove }: { referral: ReferralSummary; onMove: (
               onClick={() => onMove(target)}
             >
               <span className={cn('size-2 rounded-full', STATUS_DOT[target])} aria-hidden />
-              {ACTION_LABEL[target]}
+              {t.moveAction[target]}
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>

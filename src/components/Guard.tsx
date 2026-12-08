@@ -2,8 +2,9 @@
 
 import { useEffect, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { EmptyState } from '@/components/common'
+import { DocumentTitle, EmptyState } from '@/components/common'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useI18n } from '@/i18n'
 import { useAuth } from '@/lib/auth'
 import type { Permission } from '@/lib/types'
 
@@ -33,6 +34,13 @@ export function AuthRedirect() {
 /** Page content only for a signed-in user with the permission (the server enforces it as well). */
 export function Guard({ permission, children }: { permission: Permission; children: ReactNode }) {
   const { me, loading, can } = useAuth()
-  if (loading || !me) return <Skeleton className="h-96" />
-  return can(permission) ? children : <EmptyState>You don&apos;t have access to this page.</EmptyState>
+  const { t } = useI18n()
+  if (loading || !me)
+    return (
+      <>
+        <DocumentTitle />
+        <Skeleton className="h-96" />
+      </>
+    )
+  return can(permission) ? children : <EmptyState>{t.shell.noAccess}</EmptyState>
 }

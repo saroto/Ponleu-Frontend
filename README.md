@@ -49,6 +49,21 @@ Mock mode demo accounts (password `password123`): `superadmin`, `admin`,
   `turbopack.resolveAlias` points `ponleu-mock` at `src/mock/index.ts`. Without it, `ponleu-mock` is `src/mock/disabled.ts`,
   so production bundles contain no mock code, demo passwords or seed data.
 
+## Languages and themes
+
+The UI is in English and Khmer; the switcher sits next to the theme toggle (sidebar footer, mobile header, login page). Both choices are kept in the browser's localStorage.
+
+- **Text** lives in `src/i18n/en.tsx` (source of truth) and `src/i18n/km.tsx`. `km` is typed against `en`, so a key missing from Khmer fails `pnpm build`. Components read it with `const { t } = useI18n()`; code outside React (toasts, errors) uses `i18n().t`.
+- **Enums** (statuses, roles, reasons, ...) have label maps in the dictionaries: `label(t.status, value)`. Values the maps don't know yet fall back to `humanize()`.
+- **API errors** are translated by `ApiEnvelope.code` (`errors` in the dictionaries); unknown codes show the server's message.
+- **Dates** use `dateTime()` / `date()` from `useI18n()`, in Phnom Penh time. Khmer dates use our own month names, so they look the same in browsers without Khmer locale data.
+- **Places** use `area()`: Khmer name first in Khmer, English first in English.
+- **Not translated**: text that comes from the backend as data (referral reasons, recommended actions, history remarks, validation messages for individual fields) and the mock-mode demo panel.
+
+The Khmer wording is a first draft: have a native speaker from the ministry review `km.tsx` before release.
+
+Dark mode uses `next-themes` (`class="dark"` on `<html>`) and the `.dark` variables in `src/app/globals.css`. The default follows the system setting.
+
 ## Built ahead of the backend
 
 The referral workflow (approve / assess / resolve / reject, assign, comment, evidence photos), the dashboard stats

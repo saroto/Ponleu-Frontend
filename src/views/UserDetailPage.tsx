@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/lib/auth'
-import { humanize } from '@/lib/format'
+import { useI18n } from '@/i18n'
 import {
   useAssignCommunes,
   useReplaceVillages,
@@ -28,12 +28,13 @@ import { manageableRoles } from '@/lib/roles'
 export function UserDetailPage() {
   const id = Number(useParams<{ id: string }>().id)
   const { me, can } = useAuth()
+  const { t, label } = useI18n()
   const { data, isLoading, error } = useUser(id)
   const setActive = useSetUserActive()
   const [confirmDeactivate, setConfirmDeactivate] = useState(false)
 
   if (isLoading) return <Skeleton className="h-96" />
-  if (error || !data) return <ErrorState error={error ?? new Error('User not found')} />
+  if (error || !data) return <ErrorState error={error ?? new Error(t.user.notFound)} />
 
   const { user } = data
   const canManage = can('USER_MANAGE') && manageableRoles(me?.user.role).includes(user.role)
@@ -41,14 +42,14 @@ export function UserDetailPage() {
   return (
     <>
       <Link href="/users" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Back to users
+        <ArrowLeft className="size-4" /> {t.user.back}
       </Link>
       <PageHeader
         title={user.fullName}
         description={
           <span className="flex items-center gap-2">
-            <span className="font-mono">{user.username}</span> · {humanize(user.role)} ·
-            <Badge variant={user.active ? 'secondary' : 'outline'}>{user.active ? 'Active' : 'Inactive'}</Badge>
+            <span className="font-mono">{user.username}</span> · {label(t.role, user.role)} ·
+            <Badge variant={user.active ? 'secondary' : 'outline'}>{user.active ? t.common.active : t.common.inactive}</Badge>
           </span>
         }
         actions={
@@ -58,7 +59,7 @@ export function UserDetailPage() {
               disabled={setActive.isPending}
               onClick={() => (user.active ? setConfirmDeactivate(true) : setActive.mutate({ id, active: true }))}
             >
-              {user.active ? 'Deactivate' : 'Activate'}
+              {user.active ? t.user.deactivate : t.user.activate}
             </Button>
           )
         }
@@ -66,18 +67,14 @@ export function UserDetailPage() {
 
       {confirmDeactivate && (
         <ConfirmDialog
-          title={`Deactivate ${user.fullName}?`}
-          confirmLabel="Deactivate"
+          title={t.user.deactivateTitle(user.fullName)}
+          confirmLabel={t.user.deactivate}
           pending={setActive.isPending}
           onClose={() => setConfirmDeactivate(false)}
           onConfirm={() => setActive.mutate({ id, active: false }, { onSuccess: () => setConfirmDeactivate(false) })}
         >
-          <p>They are signed out on every device straight away and can&apos;t sign in again until reactivated.</p>
-          {user.role === 'OFFICER' && (
-            <p>
-              Their open referrals <strong>stay assigned to them</strong>. Reassign those first, or nobody will work on them.
-            </p>
-          )}
+          <p>{t.user.deactivateBody}</p>
+          {user.role === 'OFFICER' && <p>{t.user.deactivateOfficer()}</p>}
         </ConfirmDialog>
       )}
 
@@ -89,12 +86,12 @@ export function UserDetailPage() {
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>Permissions</CardTitle>
+            <CardTitle>{t.user.permissions}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             {data.permissions.map((p) => (
               <Badge key={p} variant="secondary">
-                {humanize(p)}
+                {label(t.permission, p)}
               </Badge>
             ))}
           </CardContent>
@@ -106,15 +103,12 @@ export function UserDetailPage() {
 
 /** What the backend does when an officer loses a village (FK ON DELETE SET NULL, no history row). */
 function UnassignWarning({ count }: { count: number }) {
-  return (
-    <p>
-      Referrals in {count === 1 ? 'this village' : `these ${count} villages`} that are assigned to this officer become{' '}
-      <strong>unassigned</strong>, and the referral history won&apos;t record why. Check the referral list afterwards.
-    </p>
-  )
+  const { t } = useI18n()
+  return <p>{t.user.unassignWarning(count)}</p>
 }
 
 function AssignedVillages({ userId, villages }: { userId: number; villages: VillageLocation[] }) {
+  const { t, area } = useI18n()
   const revoke = useRevokeVillage()
   const [revoking, setRevoking] = useState<VillageLocation | null>(null)
   const byCommune = useMemo(() => {
@@ -126,26 +120,26 @@ function AssignedVillages({ userId, villages }: { userId: number; villages: Vill
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Assigned villages ({villages.length})</CardTitle>
-        <CardDescription>This officer sees referrals from these villages only.</CardDescription>
+        <CardTitle>{t.user.assigned(villages.length)}</CardTitle>
+        <CardDescription>{t.user.assignedDesc}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {villages.length === 0 && <EmptyState>No villages assigned yet.</EmptyState>}
+        {villages.length === 0 && <EmptyState>{t.user.noVillages}</EmptyState>}
         {byCommune.map((group) => (
           <div key={group[0].commune.code}>
             <div className="mb-1.5 text-sm font-medium">
-              {group[0].commune.nameEn}{' '}
+              {area(group[0].commune)}{' '}
               <span className="font-normal text-muted-foreground">
-                · {group[0].district.nameEn}, {group[0].province.nameEn}
+                · {area(group[0].district)}, {area(group[0].province)}
               </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {group.map((v) => (
                 <Badge key={v.village.id} variant="secondary" className="gap-1 pr-1">
-                  {v.village.nameEn}
+                  {area(v.village)}
                   <button
                     type="button"
-                    aria-label={`Revoke ${v.village.nameEn}`}
+                    aria-label={t.user.revoke(area(v.village))}
                     className="rounded-sm p-0.5 hover:bg-foreground/10"
                     disabled={revoke.isPending}
                     onClick={() => setRevoking(v)}
@@ -160,17 +154,15 @@ function AssignedVillages({ userId, villages }: { userId: number; villages: Vill
       </CardContent>
       {revoking && (
         <ConfirmDialog
-          title={`Remove ${revoking.village.nameEn}?`}
-          confirmLabel="Remove village"
+          title={t.user.removeTitle(area(revoking.village))}
+          confirmLabel={t.user.removeVillage}
           pending={revoke.isPending}
           onClose={() => setRevoking(null)}
           onConfirm={() =>
             revoke.mutate({ id: userId, villageId: revoking.village.id }, { onSuccess: () => setRevoking(null) })
           }
         >
-          <p>
-            The officer stops seeing referrals from {revoking.village.nameEn}, {revoking.commune.nameEn}.
-          </p>
+          <p>{t.user.stopsSeeing(area(revoking.village), area(revoking.commune))}</p>
           <UnassignWarning count={1} />
         </ConfirmDialog>
       )}
@@ -179,6 +171,7 @@ function AssignedVillages({ userId, villages }: { userId: number; villages: Vill
 }
 
 function AssignVillages({ officer }: { officer: UserDetailResponse }) {
+  const { t } = useI18n()
   const userId = officer.user.id
   const [location, setLocation] = useState<LocationValue>({})
   const communeCode = location.communeCode
@@ -190,14 +183,14 @@ function AssignVillages({ officer }: { officer: UserDetailResponse }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Assign villages</CardTitle>
-        <CardDescription>Pick a commune, then tick villages. Saving replaces this officer&apos;s villages in that commune.</CardDescription>
+        <CardTitle>{t.user.assignTitle}</CardTitle>
+        <CardDescription>{t.user.assignDesc}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <LocationPicker value={location} onChange={setLocation} className="grid gap-2 sm:grid-cols-3" />
 
         {!communeCode ? (
-          <EmptyState>Choose a province, district and commune.</EmptyState>
+          <EmptyState>{t.user.chooseLocation}</EmptyState>
         ) : assignments.isLoading ? (
           <Skeleton className="h-40" />
         ) : assignments.error ? (
@@ -228,6 +221,7 @@ function VillageChecklist({
   current: number[]
   rows: { village: VillageArea; officers: OfficerSummary[] }[]
 }) {
+  const { t, area } = useI18n()
   const replace = useReplaceVillages()
   const assignCommune = useAssignCommunes()
   const [selected, setSelected] = useState(() => new Set(current))
@@ -262,7 +256,7 @@ function VillageChecklist({
                 <BiName en={village.nameEn} kh={village.nameKh} />
               </span>
               {others.length > 0 && (
-                <span className="text-xs text-muted-foreground">also: {others.map((o) => o.fullName).join(', ')}</span>
+                <span className="text-xs text-muted-foreground">{t.user.also(others.map((o) => o.fullName).join(', '))}</span>
               )}
             </label>
           )
@@ -274,26 +268,32 @@ function VillageChecklist({
           disabled={assignCommune.isPending}
           onClick={() => assignCommune.mutate({ id: userId, communeCodes: [communeCode] })}
         >
-          Assign whole commune
+          {t.user.assignWhole}
         </Button>
         <Button
           disabled={!dirty || replace.isPending}
           onClick={() => (removed.length > 0 ? setConfirming(true) : save())}
         >
-          {replace.isPending ? 'Saving…' : `Save (${selected.size})`}
+          {replace.isPending ? t.common.saving : t.user.saveN(selected.size)}
         </Button>
       </div>
       {confirming && (
         <ConfirmDialog
-          title={`Remove ${removed.length} village${removed.length === 1 ? '' : 's'}?`}
-          confirmLabel="Save and remove"
+          title={t.user.removeN(removed.length)}
+          confirmLabel={t.user.saveAndRemove}
           pending={replace.isPending}
           onClose={() => setConfirming(false)}
           onConfirm={save}
         >
           <p>
-            Unticked:{' '}
-            {removed.map((id) => rows.find((r) => r.village.id === id)?.village.nameEn ?? `#${id}`).join(', ')}.
+            {t.user.unticked(
+              removed
+                .map((id) => {
+                  const village = rows.find((r) => r.village.id === id)?.village
+                  return village ? area(village) : `#${id}`
+                })
+                .join(', '),
+            )}
           </p>
           <UnassignWarning count={removed.length} />
         </ConfirmDialog>
