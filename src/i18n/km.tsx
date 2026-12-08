@@ -26,6 +26,15 @@ export const km: Dictionary = {
 
   brand: { tagline: 'ប្រព័ន្ធបញ្ជូនបន្ត' },
 
+  time: {
+    justNow: 'ឥឡូវនេះ',
+    minutes: (n) => `${n} នាទីមុន`,
+    hours: (n) => `${n} ម៉ោងមុន`,
+    days: (n) => `${n} ថ្ងៃមុន`,
+    months: (n) => `${n} ខែមុន`,
+    years: (n) => `${n} ឆ្នាំមុន`,
+  },
+
   nav: {
     dashboard: 'ផ្ទាំងសង្ខេប',
     referrals: 'ការបញ្ជូនបន្ត',
@@ -33,6 +42,7 @@ export const km: Dictionary = {
     sources: 'ប្រភពទិន្នន័យ',
     jobs: 'ការងារប្រព័ន្ធ',
     audit: 'កំណត់ហេតុសវនកម្ម',
+    adminSection: 'រដ្ឋបាល',
     logOut: 'ចាកចេញ',
   },
 
@@ -60,6 +70,11 @@ export const km: Dictionary = {
     password: 'ពាក្យសម្ងាត់',
     signIn: 'ចូលប្រើ',
     signingIn: 'កំពុងចូល…',
+    welcome: 'សូមស្វាគមន៍ការត្រឡប់មកវិញ',
+    showPassword: 'បង្ហាញពាក្យសម្ងាត់',
+    hidePassword: 'លាក់ពាក្យសម្ងាត់',
+    heroTitle: 'រាល់ការបញ្ជូនបន្តគ្រួសារ ត្រូវបានមើលឃើញ និងតាមដានរហូតដល់ចប់។',
+    heroBody: 'ពិនិត្យ ចាត់តាំង និងដោះស្រាយការបញ្ជូនបន្តសម្រាប់ភូមិដែលអ្នកបម្រើ។',
   },
 
   location: {
@@ -89,6 +104,10 @@ export const km: Dictionary = {
       </>
     ),
     needsStatsShort: 'ត្រូវការ GET /referrals/stats',
+    byStatus: 'ការបញ្ជូនបន្តតាមស្ថានភាព',
+    byPriority: 'អាទិភាព',
+    byType: 'ប្រភេទ',
+    viewAll: 'មើលទាំងអស់',
   },
 
   referrals: {
@@ -101,6 +120,14 @@ export const km: Dictionary = {
     all: 'ទាំងអស់',
     moveTo: 'ប្តូរទៅ',
     changeStatusOf: (status, number) => `${status}។ ប្តូរស្ថានភាពរបស់ ${number}`,
+    you: 'អ្នក',
+    clearFilters: 'សម្អាតតម្រង',
+    openGroup: 'កំពុងបើក',
+    closedGroup: 'បានបិទ',
+    count: (n) => `ការបញ្ជូនបន្ត ${n}`,
+    updateStatus: 'ប្តូរស្ថានភាព',
+    actions: 'សកម្មភាព',
+    whereLabel: 'ទីតាំង',
     col: {
       referral: 'ការបញ្ជូនបន្ត',
       type: 'ប្រភេទ',
@@ -109,6 +136,7 @@ export const km: Dictionary = {
       household: 'គ្រួសារ',
       location: 'ទីតាំង',
       officer: 'មន្ត្រី',
+      assignedTo: 'អ្នកទទួលបន្ទុក',
       created: 'ថ្ងៃបង្កើត',
     },
   },
@@ -141,9 +169,6 @@ export const km: Dictionary = {
 
   actions: {
     title: 'សកម្មភាព',
-    closed: (when, reason) =>
-      `បានបិទ ${when}${reason ? ` · ${reason}` : ''}។ ការបញ្ជូនបន្តដែលបានបិទមិនអាចប្តូរស្ថានភាពបានទេ ប៉ុន្តែអ្នកនៅតែអាចបន្ថែមមតិយោបល់បាន។`,
-    moveTo: 'ប្តូរទៅ',
     assignedOfficer: 'មន្ត្រីទទួលបន្ទុក',
     change: 'ប្តូរ',
     noVillage: 'ការបញ្ជូនបន្តនេះគ្មានភូមិ ដូច្នេះមិនអាចចាត់តាំងបានទេ៖ មន្ត្រីត្រូវបានចាត់តាំងតាមភូមិ។',
@@ -156,6 +181,24 @@ export const km: Dictionary = {
     commentPlaceholder: 'កំណត់ត្រាចុះសួរសុខទុក្ខ ការហៅទូរសព្ទ ឬអ្វីដែលមន្ត្រីបន្ទាប់គួរដឹង',
     adding: 'កំពុងបន្ថែម…',
     addComment: 'បន្ថែមមតិយោបល់',
+  },
+
+  progress: {
+    label: 'វឌ្ឍនភាព',
+    steps: { review: 'ពិនិត្យ', approved: 'បានអនុម័ត', assessment: 'វាយតម្លៃ', resolved: 'បានដោះស្រាយ', rejected: 'បានបដិសេធ' },
+    nextStep: 'ជំហានបន្ទាប់',
+    resumeAssessment: 'បន្តការវាយតម្លៃ',
+    hint: {
+      PENDING_REVIEW: 'ពិនិត្យមូលហេតុដែលគ្រួសារនេះត្រូវបានបញ្ជូន។ អនុម័តដើម្បីចាប់ផ្តើមការងារ ឬបដិសេធប្រសិនបើមិនពាក់ព័ន្ធ។',
+      APPROVED: 'ចុះសួរសុខទុក្ខគ្រួសារ រួចចាប់ផ្តើមការវាយតម្លៃ។',
+      IN_ASSESSMENT: 'បញ្ចប់ការវាយតម្លៃ ហើយដោះស្រាយដោយភ្ជាប់រូបថតពីការចុះមូលដ្ឋាន ឬកំណត់អ្វីដែលនៅខ្វះ។',
+      VERIFICATION_REQUIRED: 'ផ្ទៀងផ្ទាត់ព័ត៌មានជាមួយអាជ្ញាធរពាក់ព័ន្ធ រួចបន្តការវាយតម្លៃ។',
+      FOLLOW_UP_REQUIRED: 'តាមដានជាមួយគ្រួសារ រួចបន្តការវាយតម្លៃ ឬដោះស្រាយ។',
+      RESOLVED: 'ការបញ្ជូនបន្តនេះត្រូវបានដោះស្រាយ។',
+      REJECTED: 'ការបញ្ជូនបន្តនេះត្រូវបានបដិសេធ។',
+    },
+    closed: (when, reason) =>
+      `បានបិទ ${when}${reason ? ` · ${reason}` : ''}។ មិនអាចប្តូរស្ថានភាពបានទៀតទេ ប៉ុន្តែអ្នកនៅតែអាចបន្ថែមមតិយោបល់បាន។`,
   },
 
   moveAction: {

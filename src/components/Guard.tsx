@@ -5,8 +5,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { DocumentTitle, EmptyState } from '@/components/common'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
+import { paths, ROUTES, type RouteKey } from '@/lib/access'
 import { useAuth } from '@/lib/auth'
-import type { Permission } from '@/lib/types'
 
 /**
  * Sends signed-out visitors to /login?from=<here>. Renders nothing.
@@ -24,15 +24,21 @@ export function AuthRedirect() {
   useEffect(() => {
     if (!loading && !me) {
       const from = pathname + (search ? `?${search}` : '')
-      router.replace(`/login?from=${encodeURIComponent(from)}`)
+      router.replace(paths.login(from))
     }
   }, [loading, me, pathname, search, router])
 
   return null
 }
 
-/** Page content only for a signed-in user with the permission (the server enforces it as well). */
-export function Guard({ permission, children }: { permission: Permission; children: ReactNode }) {
+/**
+ * Page content only for a signed-in user allowed to open `route` (permission from src/lib/access.ts).
+ *
+ * It lives in each page.tsx, not in the (referrals)/(admin) group layouts: with Cache Components a
+ * layout must always render its children (Next.js prerenders and validates every segment), and
+ * the session is only known in the browser. The backend enforces the same permission on every call.
+ */
+export function Guard({ route, children }: { route: RouteKey; children: ReactNode }) {
   const { me, loading, can } = useAuth()
   const { t } = useI18n()
   if (loading || !me)
@@ -42,5 +48,5 @@ export function Guard({ permission, children }: { permission: Permission; childr
         <Skeleton className="h-96" />
       </>
     )
-  return can(permission) ? children : <EmptyState>{t.shell.noAccess}</EmptyState>
+  return can(ROUTES[route].permission) ? children : <EmptyState>{t.shell.noAccess}</EmptyState>
 }

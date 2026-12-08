@@ -1,86 +1,82 @@
 'use client'
 
-import { LogOut, ClipboardList, Users, Database, ListRestart, LayoutDashboard, ShieldCheck } from 'lucide-react'
-import { Suspense, type ReactNode } from 'react'
+import { ClipboardList, Users, Database, ListRestart, LayoutDashboard, ShieldCheck } from 'lucide-react'
+import { Fragment, Suspense, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
-import { Preferences } from '@/components/Preferences'
+import { LanguageMenu, ThemeMenu } from '@/components/Preferences'
+import { UserMenu } from '@/components/UserMenu'
+import { BrandMark } from '@/components/BrandMark'
+import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Button } from '@/components/ui/button'
-import { useI18n, type Dictionary } from '@/i18n'
+import { useI18n } from '@/i18n'
+import { HOME_PATH, ROUTE_KEYS, ROUTES, type RouteKey } from '@/lib/access'
 import { useAuth } from '@/lib/auth'
-import type { Permission } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-const NAV: { to: string; label: keyof Dictionary['nav']; icon: typeof Users; permission: Permission }[] = [
-  { to: '/dashboard', label: 'dashboard', icon: LayoutDashboard, permission: 'REFERRAL_VIEW' },
-  { to: '/referrals', label: 'referrals', icon: ClipboardList, permission: 'REFERRAL_VIEW' },
-  { to: '/users', label: 'users', icon: Users, permission: 'USER_VIEW' },
-  { to: '/sources', label: 'sources', icon: Database, permission: 'SOURCE_VIEW' },
-  { to: '/jobs', label: 'jobs', icon: ListRestart, permission: 'JOB_VIEW' },
-  { to: '/audit', label: 'audit', icon: ShieldCheck, permission: 'AUDIT_VIEW' },
-]
+/** Sidebar entries, in order. Paths and permissions come from the access map. */
+const ICONS: Record<RouteKey, typeof Users> = {
+  dashboard: LayoutDashboard,
+  referrals: ClipboardList,
+  users: Users,
+  sources: Database,
+  jobs: ListRestart,
+  audit: ShieldCheck,
+}
+const NAV = ROUTE_KEYS.map((key) => ({ key, ...ROUTES[key], icon: ICONS[key] }))
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { me, can, logout } = useAuth()
-  const { t, label } = useI18n()
+  const { can } = useAuth()
+  const { t } = useI18n()
+  // Officers see the referral section; admin sections appear per permission.
   const items = NAV.filter((item) => can(item.permission))
 
   return (
-    <div className="flex min-h-svh flex-col bg-muted/30 md:flex-row">
-      <aside className="flex shrink-0 flex-col border-b bg-background md:w-60 md:border-r md:border-b-0">
-        <div className="flex items-center gap-2 px-5 py-4">
-          <div className="grid size-8 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
-            P
-          </div>
-          <div className="leading-tight">
+    <div className="flex min-h-svh flex-col bg-muted/30">
+      {/* Navbar: brand on the left; theme, language and the signed-in user on the right. */}
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/75 md:px-5">
+        <Link href={HOME_PATH} className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <BrandMark size={36} priority />
+          <div className="min-w-0 leading-tight">
             <div className="font-semibold">Ponleu</div>
-            <div className="text-xs text-muted-foreground">
+            <div className="hidden truncate text-xs text-muted-foreground sm:block">
               <span className="font-khmer">ពន្លឺ</span> · {t.brand.tagline}
             </div>
           </div>
+        </Link>
+        <div className="flex items-center gap-1">
+          <ThemeMenu />
+          <LanguageMenu />
+          <Separator orientation="vertical" className="mx-1 h-6" />
+          <UserMenu />
         </div>
+      </header>
 
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-visible">
-          {items.map((item) => (
-            // The active-state read of the URL suspends while prerendering; the fallback is the plain link.
-            <Suspense key={item.to} fallback={<NavItem item={item} active={false} />}>
-              <ActiveNavItem item={item} />
-            </Suspense>
-          ))}
-        </nav>
+      <div className="flex flex-1 flex-col md:flex-row">
+        {/* Sidebar: navigation only. Sticks under the navbar on desktop, a scrollable strip on mobile. */}
+        <aside className="shrink-0 border-b bg-background md:sticky md:top-14 md:h-[calc(100svh-3.5rem)] md:w-60 md:border-r md:border-b-0">
+          <nav className="flex gap-1 overflow-x-auto p-3 md:flex-col md:overflow-visible">
+            {items.map((item, i) => (
+              <Fragment key={item.key}>
+                {item.section === 'admin' && items[i - 1]?.section !== 'admin' && (
+                  <div className="hidden px-3 pt-4 pb-1 text-xs font-medium text-muted-foreground md:block">{t.nav.adminSection}</div>
+                )}
+                {/* The active-state read of the URL suspends while prerendering; the fallback is the plain link. */}
+                <Suspense fallback={<NavItem item={item} active={false} />}>
+                  <ActiveNavItem item={item} />
+                </Suspense>
+              </Fragment>
+            ))}
+          </nav>
+        </aside>
 
-        <div className="hidden border-t p-3 md:block">
-          <div className="px-2 pb-2">
-            <div className="truncate text-sm font-medium">{me?.user.fullName}</div>
-            <div className="text-xs text-muted-foreground">
-              {me?.user.username} · {label(t.role, me?.user.role)}
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-1">
-            <Button variant="ghost" size="sm" className="justify-start" onClick={logout}>
-              <LogOut /> {t.nav.logOut}
-            </Button>
-            <Preferences />
-          </div>
-        </div>
-      </aside>
-
-      <main className="min-w-0 flex-1 p-4 md:p-8">
-        <div className="mb-4 flex items-center justify-between gap-2 md:hidden">
-          <span className="truncate text-sm text-muted-foreground">{me?.user.fullName}</span>
-          <div className="flex items-center gap-1">
-            <Preferences />
-            <Button variant="ghost" size="sm" onClick={logout}>
-              <LogOut /> {t.nav.logOut}
-            </Button>
-          </div>
-        </div>
-        <Suspense fallback={<Skeleton className="h-96" />}>
-          <RouteErrorBoundary>{children}</RouteErrorBoundary>
-        </Suspense>
-      </main>
+        <main className="min-w-0 flex-1 p-4 md:p-8">
+          <Suspense fallback={<Skeleton className="h-96" />}>
+            <RouteErrorBoundary>{children}</RouteErrorBoundary>
+          </Suspense>
+        </main>
+      </div>
     </div>
   )
 }
@@ -91,22 +87,22 @@ const isActive = (pathname: string, to: string) => pathname === to || pathname.s
 type NavEntry = (typeof NAV)[number]
 
 function ActiveNavItem({ item }: { item: NavEntry }) {
-  return <NavItem item={item} active={isActive(usePathname(), item.to)} />
+  return <NavItem item={item} active={isActive(usePathname(), item.path)} />
 }
 
-function NavItem({ item: { to, label, icon: Icon }, active }: { item: NavEntry; active: boolean }) {
+function NavItem({ item: { key, path, icon: Icon }, active }: { item: NavEntry; active: boolean }) {
   const { t } = useI18n()
   return (
     <Link
-      href={to}
+      href={path}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
-        active && 'bg-muted font-medium text-foreground',
+        active && 'bg-brand-soft font-medium text-brand hover:bg-brand-soft hover:text-brand',
       )}
     >
       <Icon className="size-4" />
-      {t.nav[label]}
+      {t.nav[key]}
     </Link>
   )
 }

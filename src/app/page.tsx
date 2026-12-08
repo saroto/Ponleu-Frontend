@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
+import { HOME_PATH } from '@/lib/access'
 
 export default function Home() {
-  redirect('/dashboard')
+  redirect(HOME_PATH)
 }

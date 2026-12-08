@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { humanize } from '@/lib/format'
-import type { Area } from '@/lib/types'
+import type { Area, ReferralStatus } from '@/lib/types'
 import { en, type Dictionary } from './en'
 import { km } from './km'
 
@@ -77,6 +77,10 @@ export interface I18n {
   dateTime: (iso?: string | null) => string
   /** For LocalDate values ("2025-03-14"): formats without shifting the day. */
   date: (iso?: string | null) => string
+  /** Button label for moving a referral from one status to another. */
+  moveLabel: (from: ReferralStatus, to: ReferralStatus) => string
+  /** "3 days ago", relative to `now` (pass it in so a list renders against one clock). */
+  ago: (iso: string, now: number) => string
   /** Label of an enum value from one of the dictionary maps; unknown values (backend ahead of the UI) are humanized. */
   label: <K extends string>(labels: Record<K, string>, value?: K | null) => string
   /** A place in the active language, falling back to the other one. */
@@ -120,6 +124,22 @@ function createI18n(locale: Locale): I18n {
     t: DICTIONARIES[locale],
     dateTime: (iso) => (iso ? formatDateTime(new Date(iso)) : '—'),
     date: (iso) => (iso ? formatDate(new Date(`${iso}T00:00:00+07:00`)) : '—'),
+    moveLabel: (from, to) =>
+      to === 'IN_ASSESSMENT' && (from === 'VERIFICATION_REQUIRED' || from === 'FOLLOW_UP_REQUIRED')
+        ? DICTIONARIES[locale].progress.resumeAssessment
+        : DICTIONARIES[locale].moveAction[to],
+    ago: (iso, now) => {
+      const { time } = DICTIONARIES[locale]
+      const minutes = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000))
+      if (minutes < 1) return time.justNow
+      if (minutes < 60) return time.minutes(minutes)
+      const hours = Math.floor(minutes / 60)
+      if (hours < 24) return time.hours(hours)
+      const days = Math.floor(hours / 24)
+      if (days < 31) return time.days(days)
+      const months = Math.floor(days / 30.44)
+      return months < 12 ? time.months(months) : time.years(Math.floor(days / 365.25))
+    },
     label: (labels, value) => (value ? (labels[value] ?? humanize(value)) : '—'),
     area: (a) => (a ? names(a).find(Boolean) || '—' : '—'),
     areaBoth: (a) => names(a).filter(Boolean).join(' · '),
@@ -149,4 +169,14 @@ export function HtmlLang() {
     document.documentElement.lang = locale
   }, [locale])
   return null
+}
+
+/** The current time for relative labels ("3 days ago"), refreshed every minute. */
+export function useNow(intervalMs = 60_000) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(id)
+  }, [intervalMs])
+  return now
 }

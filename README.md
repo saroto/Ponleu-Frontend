@@ -19,28 +19,32 @@ Mock mode demo accounts (password `password123`): `superadmin`, `admin`,
 
 ## Layout
 
+How the app is put together (request flow, auth, RBAC, data layer, how to add a page): **[docs/architecture.md](docs/architecture.md)**.
+
 | Path | What |
 |---|---|
-| `src/app/` | Routes only. `src/app/(app)/layout.tsx` is the signed-in shell; each `page.tsx` wraps its view in `<Guard>` + `<Suspense>`. |
-| `src/views/` | One client component per page (Dashboard, Referrals + detail, Users + detail, Sources, Jobs, Audit log, Login). |
-| `src/components/` | Shared UI. `src/components/ui/` is shadcn. `Guard.tsx` holds the auth redirect and permission gate. |
-| `src/components/StatusChangeDialog.tsx` | Status move dialog, shared by the detail page and the list's per-row status menu. Takes evidence photos when resolving. |
-| `src/components/Evidence.tsx` | Evidence gallery, upload dialog and photo picker (`src/lib/images.ts` downscales before upload). |
-| `src/components/ReferralActions.tsx` | Status / assign / comment panel on the referral detail page. |
+| `src/app/(auth)/` | Public routes: `/login`. |
+| `src/app/(console)/` | Signed-in routes. `layout.tsx` is the sidebar shell + redirect to login. |
+| `src/app/(console)/(referrals)/` | `REFERRAL_VIEW`: dashboard, referral list and detail (officers and admins). |
+| `src/app/(console)/(admin)/` | Back office, one permission each: users, sources, jobs, audit. |
+| `src/lib/access.ts` | **RBAC map**: route → permission. Drives `<Guard route>`, the sidebar and links (`paths`, `canVisit`). |
+| `src/views/{auth,referrals,admin}/` | One client component per page, grouped like the routes. |
+| `src/components/referrals/` | Status dialog, actions panel, evidence gallery/upload. |
+| `src/components/` | Shell (AppShell, Guard, Providers, Preferences) and shared UI. `ui/` is shadcn. |
 | `src/lib/types.ts` | DTOs/enums mirrored from the Java records. Update when the backend changes. |
-| `src/lib/api.ts` | Fetch client: unwraps `{status, code, message, data, errors}`, refreshes once on 401, throws `ApiError` with the backend `ErrorCode`. |
+| `src/lib/api.ts` | Fetch client: unwraps `{status, code, message, data, errors}`, refreshes once on 401, throws `ApiError`. |
 | `src/lib/auth.tsx` | Session + `can(permission)`. Access token in memory, refresh token in sessionStorage. |
 | `src/lib/queries.ts` | One TanStack Query hook per endpoint. |
-| `src/lib/navigation.ts` | `useSearchParamsState()` (URL filters as state) and `safeRedirect()` for `?from=`. |
 | `src/lib/workflow.ts` | Referral state machine, resolution reasons, required-remarks and evidence rules. |
+| `src/i18n/` | English/Khmer dictionaries and `useI18n()` (dates, places, enum labels). |
 | `src/mock/` | Fake backend, imported only as `ponleu-mock`. `dataset.json` is generated from the backend's `db/dataset/R__seed_dataset_tables.sql`. |
 
 ## How it uses Next.js
 
 - **Client-rendered data.** Every API call carries the user's Bearer token from the browser, so pages are Client Components
   (`'use client'` in `src/views/`). The server prerenders the static shell (sidebar, skeletons); data loads in the browser.
-- **Auth is client-side.** `AuthRedirect` in the `(app)` layout sends signed-out users to `/login?from=…`, and
-  `<Guard permission>` in each page hides content until the session is known. The backend still enforces every permission.
+- **Auth is client-side.** `AuthRedirect` in the `(console)` layout sends signed-out users to `/login?from=…`, and
+  `<Guard route>` in each page (permission from `src/lib/access.ts`) hides content until the session is known. The backend still enforces every permission.
 - **Cache Components is on** (`next.config.ts`). Anything reading `useSearchParams` / `useParams` / `usePathname` must sit
   under a `<Suspense>`, and layouts must always render `{children}`, or `next dev` reports instant-navigation errors.
 - **Backend proxy.** `rewrites()` forwards `/api/*` to `API_TARGET` (default `http://localhost:8080`), so the browser
@@ -51,7 +55,7 @@ Mock mode demo accounts (password `password123`): `superadmin`, `admin`,
 
 ## Languages and themes
 
-The UI is in English and Khmer; the switcher sits next to the theme toggle (sidebar footer, mobile header, login page). Both choices are kept in the browser's localStorage.
+The UI is in English and Khmer; the language and theme menus are in the top navbar next to the user menu (and top-right on the login page). Both choices are kept in the browser's localStorage.
 
 - **Text** lives in `src/i18n/en.tsx` (source of truth) and `src/i18n/km.tsx`. `km` is typed against `en`, so a key missing from Khmer fails `pnpm build`. Components read it with `const { t } = useI18n()`; code outside React (toasts, errors) uses `i18n().t`.
 - **Enums** (statuses, roles, reasons, ...) have label maps in the dictionaries: `label(t.status, value)`. Values the maps don't know yet fall back to `humanize()`.

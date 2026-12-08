@@ -46,6 +46,16 @@ export const en = {
 
   brand: { tagline: 'Referral engine' },
 
+  /** Relative times ("3 days ago"); the exact date shows on hover. */
+  time: {
+    justNow: 'just now',
+    minutes: (n: number) => `${n} min ago`,
+    hours: (n: number) => `${n} ${plural(n, 'hour', 'hours')} ago`,
+    days: (n: number) => `${n} ${plural(n, 'day', 'days')} ago`,
+    months: (n: number) => `${n} ${plural(n, 'month', 'months')} ago`,
+    years: (n: number) => `${n} ${plural(n, 'year', 'years')} ago`,
+  },
+
   nav: {
     dashboard: 'Dashboard',
     referrals: 'Referrals',
@@ -53,6 +63,7 @@ export const en = {
     sources: 'Data sources',
     jobs: 'Jobs',
     audit: 'Audit log',
+    adminSection: 'Administration',
     logOut: 'Log out',
   },
 
@@ -80,6 +91,11 @@ export const en = {
     password: 'Password',
     signIn: 'Sign in',
     signingIn: 'Signing in…',
+    welcome: 'Welcome back',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+    heroTitle: 'Every household referral, seen and followed through.',
+    heroBody: 'Review, assign and resolve referrals for the villages you serve.',
   },
 
   location: {
@@ -109,6 +125,10 @@ export const en = {
       </>
     ),
     needsStatsShort: 'Needs GET /referrals/stats',
+    byStatus: 'Referrals by status',
+    byPriority: 'Priority',
+    byType: 'Type',
+    viewAll: 'View all',
   },
 
   referrals: {
@@ -121,6 +141,14 @@ export const en = {
     all: 'All',
     moveTo: 'Move to',
     changeStatusOf: (status: string, number: string) => `${status}. Change status of ${number}`,
+    you: 'You',
+    clearFilters: 'Clear filters',
+    openGroup: 'Open',
+    closedGroup: 'Closed',
+    count: (n: number) => `${n} ${plural(n, 'referral', 'referrals')}`,
+    updateStatus: 'Update status',
+    actions: 'Actions',
+    whereLabel: 'Where',
     col: {
       referral: 'Referral',
       type: 'Type',
@@ -129,6 +157,7 @@ export const en = {
       household: 'Household',
       location: 'Location',
       officer: 'Officer',
+      assignedTo: 'Assigned to',
       created: 'Created',
     },
   },
@@ -161,9 +190,6 @@ export const en = {
 
   actions: {
     title: 'Actions',
-    closed: (when: string, reason: string | null) =>
-      `Closed ${when}${reason ? ` · ${reason}` : ''}. Closed referrals can't change status, but you can still add comments.`,
-    moveTo: 'Move to',
     assignedOfficer: 'Assigned officer',
     change: 'Change',
     noVillage: "No village on this referral, so it can't be assigned: officers are assigned per village.",
@@ -176,6 +202,27 @@ export const en = {
     commentPlaceholder: 'Visit notes, phone calls, anything the next officer should know',
     adding: 'Adding…',
     addComment: 'Add comment',
+  },
+
+  /** The stepper and "what to do next" panel at the top of a referral. */
+  progress: {
+    label: 'Progress',
+    steps: { review: 'Review', approved: 'Approved', assessment: 'Assessment', resolved: 'Resolved', rejected: 'Rejected' },
+    nextStep: 'Next step',
+    /** Back to IN_ASSESSMENT from verification or follow-up: the assessment already started. */
+    resumeAssessment: 'Continue assessment',
+    /** What the officer should do while the referral has this status. */
+    hint: {
+      PENDING_REVIEW: "Check why this household was referred. Approve it to start work, or reject it if it doesn't apply.",
+      APPROVED: 'Visit the household, then start the assessment.',
+      IN_ASSESSMENT: 'Finish the assessment and resolve it with photos from the visit, or flag what is missing.',
+      VERIFICATION_REQUIRED: 'Confirm the details with the responsible authority, then continue the assessment.',
+      FOLLOW_UP_REQUIRED: 'Follow up with the household, then continue the assessment or resolve it.',
+      RESOLVED: 'This referral is resolved.',
+      REJECTED: 'This referral was rejected.',
+    } satisfies Record<ReferralStatus, string>,
+    closed: (when: string, reason: string | null) =>
+      `Closed ${when}${reason ? ` · ${reason}` : ''}. Its status can't change, but you can still add comments.`,
   },
 
   /** Button label for moving a referral *to* a status. */
