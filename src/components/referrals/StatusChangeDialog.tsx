@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label'
 import { useI18n } from '@/i18n'
 import { useChangeReferralStatus, useReferral, useUploadEvidence } from '@/lib/queries'
-import type { ReferralStatus, ReferralSummary, ResolutionReason } from '@/lib/types'
+import type { ReferralStatus, ReferralSummary, ResolutionReason } from '@/types/referrals'
 import { EVIDENCE, EVIDENCE_REQUIRED_FOR, REMARKS_MAX, REMARKS_REQUIRED, RESOLUTION_REASONS_FOR } from '@/lib/workflow'
 
 /**

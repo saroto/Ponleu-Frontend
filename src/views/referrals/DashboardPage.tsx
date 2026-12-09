@@ -5,12 +5,12 @@ import { ArrowRight, ArrowUpRight, Inbox, Layers, MapPin, Siren, UserX, type Luc
 import { EmptyState, ErrorState, PageHeader, PriorityBadge, StatusBadge } from '@/components/common'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useAuth } from '@/lib/auth'
+import { useAuth } from '@/hook/auth'
 import { useI18n } from '@/i18n'
 import { paths } from '@/lib/access'
 import { STATUS_DOT } from '@/lib/format'
 import { useReferrals, useReferralStats } from '@/lib/queries'
-import { PRIORITIES, REFERRAL_STATUSES, type Priority, type ReferralType } from '@/lib/types'
+import { PRIORITIES, REFERRAL_STATUSES, type Priority, type ReferralType } from '@/types/referrals'
 import { cn } from '@/lib/utils'
 
 /** Solid priority colours for bars and row accents (the badge styles are tints). */

@@ -12,7 +12,7 @@ import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
 import { HOME_PATH, ROUTE_KEYS, ROUTES, type RouteKey } from '@/lib/access'
-import { useAuth } from '@/lib/auth'
+import { useAuth } from '@/hook/auth'
 import { cn } from '@/lib/utils'
 
 /** Sidebar entries, in order. Paths and permissions come from the access map. */

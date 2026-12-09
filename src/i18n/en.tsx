@@ -1,23 +1,17 @@
+import type { AuditAction, AuditOutcome, AuditResource } from '@/types/audit'
+import type { Permission, Role } from '@/types/auth'
+import type { JobStatus, JobTarget, JobType } from '@/types/jobs'
 import type {
-  AuditAction,
-  AuditOutcome,
-  AuditResource,
   EmploymentStatus,
   EventType,
   HistoryAction,
   IngestionChannel,
-  IngestionMode,
-  JobStatus,
-  JobTarget,
-  JobType,
-  Permission,
   Priority,
   ReferralStatus,
   ReferralType,
   ResolutionReason,
-  Role,
-  SourceKind,
-} from '@/lib/types'
+} from '@/types/referrals'
+import type { IngestionMode, SourceKind } from '@/types/sources'
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 

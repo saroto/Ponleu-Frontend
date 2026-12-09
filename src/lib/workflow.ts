@@ -1,4 +1,4 @@
-import type { ReferralStatus, ResolutionReason } from './types'
+import type { ReferralStatus, ResolutionReason } from '@/types/referrals'
 
 /**
  * Referral state machine. The mock server enforces it and the detail page

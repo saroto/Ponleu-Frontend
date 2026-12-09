@@ -1,4 +1,4 @@
-import type { Permission } from './types'
+import type { Permission } from '@/types/auth'
 
 /**
  * Who may open which page: the one place that maps routes to permissions.

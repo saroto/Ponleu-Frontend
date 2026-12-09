@@ -10,34 +10,32 @@
  *
  * State lives in localStorage so changes survive reloads; resetMockData() wipes it.
  */
+import type { AuditAction, AuditEntry, AuditOutcome, AuditResource } from '@/types/audit'
 import type {
-  Area,
-  AuditAction,
-  AuditEntry,
-  AuditOutcome,
-  AuditResource,
-  CheckpointStatus,
-  EmploymentStatus,
-  HistoryAction,
-  JobStatus,
-  JobView,
+  LoginPermission,
+  LoginResponse,
   OfficerSummary,
   Permission,
-  Priority,
-  ReferralDetail,
-  ReferralStats,
-  ReferralStatus,
-  ReferralSummary,
-  ReferralType,
-  ResolutionReason,
   Role,
-  SourceStatus,
   UserDetailResponse,
   UserResponse,
-  VillageArea,
-  VillageLocation,
-} from '@/lib/types'
-import { PRIORITIES, REFERRAL_STATUSES } from '@/lib/types'
+} from '@/types/auth'
+import type { Area, VillageArea, VillageLocation } from '@/types/geography'
+import type { JobStatus, JobView } from '@/types/jobs'
+import type { ReferralStats } from '@/types/referral-workflow'
+import {
+  PRIORITIES,
+  REFERRAL_STATUSES,
+  type EmploymentStatus,
+  type HistoryAction,
+  type Priority,
+  type ReferralDetail,
+  type ReferralStatus,
+  type ReferralSummary,
+  type ReferralType,
+  type ResolutionReason,
+} from '@/types/referrals'
+import type { CheckpointStatus, SourceStatus } from '@/types/sources'
 import {
   canEditEvidence,
   canTransition,
@@ -634,12 +632,12 @@ export function resetMockData() {
 // ---------------------------------------------------------------------------
 // Auth helpers
 // ---------------------------------------------------------------------------
-const tokenFor = (u: UserRow) => ({
+const tokenFor = (u: UserRow): Omit<LoginResponse, 'profile'> => ({
   token_type: 'Bearer',
   access_token: `mock-access-${u.id}`,
   expires_in: 3600,
   refresh_token: `mock-refresh-${u.id}-${Math.random().toString(36).slice(2)}`,
-  refresh_token_expires_in: 604800,
+  refresh_token_expires_in: 43200,
 })
 function userFromToken(token: string | null, prefix: string): UserRow | null {
   const id = token?.startsWith(prefix) ? Number(token.slice(prefix.length).split('-')[0]) : NaN
@@ -791,7 +789,12 @@ function route(method: string, path: string, query: Query, body: Body, token: st
       throw new MockError('INVALID_CREDENTIALS')
     }
     audit(u.id, 'LOGIN', 'SESSION', `mock-session-${u.id}`, null, 'ALLOWED')
-    return ok(tokenFor(u), 'LOGGED_IN', 'Logged in')
+    const permissions: LoginPermission[] = u.role === 'OFFICER'
+      ? ['TASK_VIEW', 'TASK_WORK', 'PERSON_DATA_VIEW']
+      : ['TASK_VIEW', 'TASK_VIEW_ALL', 'TASK_ASSIGN', 'USER_VIEW', 'USER_MANAGE', 'COMMUNE_ASSIGN', 'JOB_VIEW', 'JOB_RETRY']
+    const communes = u.role === 'OFFICER' ? [...scopeOf(u.id).communeCodes].sort().map(communeLocation) : []
+    const response: LoginResponse = { ...tokenFor(u), profile: { user: userResponse(u), permissions, communes } }
+    return ok(response, 'LOGGED_IN', 'Logged in')
   }
   if (method === 'POST' && path === '/auth/refresh') {
     const u = userFromToken(String(body?.refresh_token ?? ''), 'mock-refresh-')

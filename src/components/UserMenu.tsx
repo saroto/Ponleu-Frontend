@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useI18n } from '@/i18n'
-import { useAuth } from '@/lib/auth'
+import { useAuth } from '@/hook/auth'
 
 /** "Chea Sovann" -> "CS". */
 const initials = (name: string) =>

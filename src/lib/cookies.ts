@@ -1,41 +1,30 @@
-import "server-only";
-import { cookies } from "next/headers";
+import 'server-only'
+import type { NextResponse } from 'next/server'
+import type { TokenResponse } from '@/types/auth'
 
-export async function setAuthCookies(
-    accessToken: string,
-    refreshToken: string
-) {
-    const cookieStore = await cookies();
+export const ACCESS_COOKIE = 'access_token'
+export const REFRESH_COOKIE = 'refresh_token'
 
-    const options = {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax" as const,
-        path: "/",
-    };
+const options = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+}
+const accessOptions = { ...options, path: '/api/v1' }
+const refreshOptions = { ...options, path: '/api/v1/auth' }
 
-    cookieStore.set("access_token", accessToken, {
-        ...options,
-
-    });
-
-    cookieStore.set("refresh_token", refreshToken, {
-        ...options,
-        path: "/api/auth",
-
-    });
+export function setAuthCookies(response: NextResponse, session: TokenResponse) {
+  response.cookies.set(ACCESS_COOKIE, session.access_token, {
+    ...accessOptions,
+    maxAge: session.expires_in,
+  })
+  response.cookies.set(REFRESH_COOKIE, session.refresh_token, {
+    ...refreshOptions,
+    maxAge: session.refresh_token_expires_in,
+  })
 }
 
-export async function clearAuthCookies() {
-    const cookieStore = await cookies();
-
-    cookieStore.set("access_token", "", {
-        path: "/",
-
-    });
-
-    cookieStore.set("refresh_token", "", {
-        path: "/api/auth",
-
-    });
+export function clearAuthCookies(response: NextResponse) {
+  response.cookies.set(ACCESS_COOKIE, '', { ...accessOptions, maxAge: 0 })
+  response.cookies.set(REFRESH_COOKIE, '', { ...refreshOptions, maxAge: 0 })
 }

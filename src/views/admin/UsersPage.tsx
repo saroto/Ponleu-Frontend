@@ -12,12 +12,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { useAuth } from '@/lib/auth'
+import { useAuth } from '@/hook/auth'
 import { useI18n } from '@/i18n'
 import { paths } from '@/lib/access'
 import { useCreateUser, useUsers } from '@/lib/queries'
 import { manageableRoles } from '@/lib/roles'
-import type { Role } from '@/lib/types'
+import type { Role } from '@/types/auth'
 
 const ROLES: Role[] = ['SUPER_ADMIN', 'ADMIN', 'OFFICER']
 
