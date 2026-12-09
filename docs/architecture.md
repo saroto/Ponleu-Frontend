@@ -310,7 +310,7 @@ PENDING_REVIEW → APPROVED → IN_ASSESSMENT → RESOLVED
 |---|---|
 | `cacheComponents: true` | Anything that reads `useSearchParams`, `useParams` or `usePathname` must be under `<Suspense>`; every `page.tsx` wraps its view in one. Layouts must always render `{children}`. |
 | `partialPrefetching: true` | Links prefetch the static shell of the next page. |
-| `rewrites()` | `/api/*` is proxied to `API_TARGET` (default `http://localhost:8080`). The browser sees one origin, so Spring needs no CORS. `API_TARGET` is read when the server starts. |
+| `rewrites()` | `/api/v1/*` is proxied to `API_URL`, which defaults to `http://localhost:8080/api/v1`. The browser sees one origin, so Spring needs no CORS. |
 | `turbopack.resolveAlias` | `ponleu-mock` points to `src/mock/index.ts` in mock mode, otherwise to a stub. |
 | Tab titles | Pages render `<DocumentTitle>` (React 19 `<title>`) instead of route `metadata`, because only the browser knows the chosen language. |
 
@@ -345,13 +345,15 @@ Data the backend sends as free text (reasons, remarks, field validation messages
 
 ```bash
 pnpm install
-pnpm lint && pnpm build        # lint, then type-check + production build (static shells)
-API_TARGET=https://api.example pnpm start
+pnpm lint
+API_URL=https://api.example.com/api/v1 pnpm build
+pnpm start
 ```
 
 | Variable | When | Purpose |
 |---|---|---|
-| `API_TARGET` | runtime (server) | Spring backend base URL for the `/api` proxy |
+| `API_URL` | dev startup or build time | Full backend base URL for the `/api/v1` proxy |
+| `API_TARGET` | dev startup or build time | Backend origin used with `/api/v1` when `API_URL` is unset |
 | `NEXT_PUBLIC_MOCK` | build time | `true` only for demos; never in production |
 
 The server only serves static shells and proxies `/api`, so it needs little CPU or memory. Put it behind HTTPS:

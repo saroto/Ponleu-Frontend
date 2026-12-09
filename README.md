@@ -7,9 +7,9 @@ Next.js 16 (App Router, Turbopack) + TypeScript, Tailwind + shadcn/ui (Base UI),
 ```bash
 pnpm install
 pnpm dev:mock   # no backend needed: in-browser mock API (mock/server.ts)
-pnpm dev        # real backend: /api is proxied to http://localhost:8080 (override with API_TARGET)
+pnpm dev        # real backend: /api/v1 is proxied to http://localhost:8080/api/v1 by default
 pnpm build      # type-check + production build (mock code is replaced by a stub)
-pnpm start      # serve the production build; set API_TARGET to the Spring backend
+pnpm start      # serve the production build
 pnpm lint
 ```
 
@@ -47,8 +47,9 @@ How the app is put together (request flow, auth, RBAC, data layer, how to add a 
   `<Guard route>` in each page (permission from `src/lib/access.ts`) hides content until the session is known. The backend still enforces every permission.
 - **Cache Components is on** (`next.config.ts`). Anything reading `useSearchParams` / `useParams` / `usePathname` must sit
   under a `<Suspense>`, and layouts must always render `{children}`, or `next dev` reports instant-navigation errors.
-- **Backend proxy.** `rewrites()` forwards `/api/*` to `API_TARGET` (default `http://localhost:8080`), so the browser
-  talks to one origin and Spring needs no CORS config. `API_TARGET` is read when the server starts.
+- **Backend proxy.** Set `API_URL` in `.env.local` or the environment before `pnpm dev` or `pnpm build`, for example `API_URL=https://api.example.com/api/v1`.
+  Requests to `/api/v1/*` use that backend base URL. If `API_URL` is unset, the proxy uses `API_TARGET` as the backend origin and appends `/api/v1`.
+  The default origin is `http://localhost:8080`.
 - **Mock mode.** `NEXT_PUBLIC_MOCK=true` (set by `pnpm dev:mock`) makes `src/lib/api.ts` call the in-browser mock, and
   `turbopack.resolveAlias` points `ponleu-mock` at `src/mock/index.ts`. Without it, `ponleu-mock` is `src/mock/disabled.ts`,
   so production bundles contain no mock code, demo passwords or seed data.

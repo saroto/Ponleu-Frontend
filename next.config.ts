@@ -18,13 +18,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  // Same-origin proxy to the Spring backend, so the browser needs no CORS setup.
-  // Server-only variable: set API_TARGET when starting `next dev` / `next start`.
   async rewrites() {
+    const apiTarget = process.env.API_TARGET?.trim() || "http://localhost:8080";
+    const apiUrl = process.env.API_URL?.trim() || `${apiTarget.replace(/\/+$/, "")}/api/v1`;
     return [
       {
-        source: "/api/:path*",
-        destination: `${process.env.API_TARGET ?? "http://localhost:8080"}/api/:path*`,
+        source: "/api/v1/:path*",
+        destination: `${apiUrl.replace(/\/+$/, "")}/:path*`,
       },
     ];
   },
