@@ -6,7 +6,7 @@ import { AuthRedirect } from '@/components/Guard'
  * Every signed-in page: sidebar shell + redirect to /login when signed out.
  *
  * Route groups below split pages by who may open them (see src/lib/access.ts):
- *   (referrals)/  REFERRAL_VIEW: dashboard, referral list and detail (officers and admins)
+ *   (referrals)/  Dashboard and referrals require REFERRAL_VIEW. Geography requires sign-in.
  *   (admin)/      back-office consoles, each with its own permission: users, sources, jobs, audit
  * Groups don't change URLs. Each page.tsx gates itself with <Guard route="...">; see Guard for why not here.
  */
