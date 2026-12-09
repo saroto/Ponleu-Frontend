@@ -16,15 +16,16 @@ import type { Permission } from '@/types/auth'
  * and new roles or proposed permissions (REFERRAL_UPDATE, AUDIT_VIEW) then work without UI changes.
  */
 export const ROUTES = {
-  // (referrals): officers and admins. Officers see their villages, admins everything (masked).
+  // (referrals): referral work and shared geographic reference data.
   dashboard: { path: '/dashboard', permission: 'REFERRAL_VIEW', section: 'referrals' },
   referrals: { path: '/referrals', permission: 'REFERRAL_VIEW', section: 'referrals' },
+  geography: { path: '/geography', permission: null, section: 'referrals' },
   // (admin): back-office consoles, each with its own permission.
   users: { path: '/users', permission: 'USER_VIEW', section: 'admin' },
   sources: { path: '/sources', permission: 'SOURCE_VIEW', section: 'admin' },
   jobs: { path: '/jobs', permission: 'JOB_VIEW', section: 'admin' },
   audit: { path: '/audit', permission: 'AUDIT_VIEW', section: 'admin' },
-} as const satisfies Record<string, { path: `/${string}`; permission: Permission; section: 'referrals' | 'admin' }>
+} as const satisfies Record<string, { path: `/${string}`; permission: Permission | null; section: 'referrals' | 'admin' }>
 
 export type RouteKey = keyof typeof ROUTES
 export const ROUTE_KEYS = Object.keys(ROUTES) as RouteKey[]
@@ -51,8 +52,14 @@ export function routeOf(pathname: string): RouteKey | undefined {
   return ROUTE_KEYS.find((key) => path === ROUTES[key].path || path.startsWith(`${ROUTES[key].path}/`))
 }
 
+/** Route permissions for an authenticated user. A null permission only requires sign-in. */
+export function canOpenRoute(can: (permission: Permission) => boolean, route: RouteKey) {
+  const { permission } = ROUTES[route]
+  return permission === null || can(permission)
+}
+
 /** Whether a user with `can` may open `pathname`. Paths outside the map (e.g. /login) are open. */
 export function canVisit(can: (permission: Permission) => boolean, pathname: string) {
   const key = routeOf(pathname)
-  return !key || can(ROUTES[key].permission)
+  return !key || canOpenRoute(can, key)
 }

@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { DocumentTitle, EmptyState } from '@/components/common'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
-import { paths, ROUTES, type RouteKey } from '@/lib/access'
+import { canOpenRoute, paths, type RouteKey } from '@/lib/access'
 import { useAuth } from '@/hook/auth'
 
 /**
@@ -32,7 +32,7 @@ export function AuthRedirect() {
 }
 
 /**
- * Page content only for a signed-in user allowed to open `route` (permission from src/lib/access.ts).
+ * Page content only for a signed-in user allowed to open `route` (see src/lib/access.ts).
  *
  * It lives in each page.tsx, not in the (referrals)/(admin) group layouts: with Cache Components a
  * layout must always render its children (Next.js prerenders and validates every segment), and
@@ -48,5 +48,5 @@ export function Guard({ route, children }: { route: RouteKey; children: ReactNod
         <Skeleton className="h-96" />
       </>
     )
-  return can(ROUTES[route].permission) ? children : <EmptyState>{t.shell.noAccess}</EmptyState>
+  return canOpenRoute(can, route) ? children : <EmptyState>{t.shell.noAccess}</EmptyState>
 }

@@ -818,6 +818,17 @@ function route(method: string, path: string, query: Query, body: Body, token: st
   if (method === 'GET' && path === '/auth/me') return ok(userDetail(actor))
 
   // ---- geography ----
+  const perPage = Number(query.per_page ?? 100)
+  const geographyPage = (locations: Area[]) => ok(locations.map(area).sort(byName).slice(0, perPage))
+  if (method === 'GET' && path === '/provinces') return geographyPage([...provinces.values()])
+  if (method === 'GET' && path === '/districts') {
+    const provinceCode = query['filter[provinceCode]']
+    return geographyPage([...districts.values()].filter((district) => district.provinceCode === provinceCode))
+  }
+  if (method === 'GET' && path === '/communes') {
+    const districtCode = query['filter[districtCode]']
+    return geographyPage([...communes.values()].filter((commune) => commune.districtCode === districtCode))
+  }
   if (method === 'GET' && path === '/geography/provinces') return ok([...provinces.values()].map(area).sort(byName))
   let g = m(/^\/geography\/provinces\/(\d{2})\/districts$/)
   if (method === 'GET' && g) {

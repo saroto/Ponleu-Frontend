@@ -53,6 +53,7 @@ export const en = {
   nav: {
     dashboard: 'Dashboard',
     referrals: 'Referrals',
+    geography: 'Geography',
     users: 'Users',
     sources: 'Data sources',
     jobs: 'Jobs',
@@ -99,6 +100,24 @@ export const en = {
     allProvinces: 'All provinces',
     allDistricts: 'All districts',
     allCommunes: 'All communes',
+  },
+
+  geography: {
+    provinces: 'Provinces',
+    districts: 'Districts',
+    communes: 'Communes',
+    locationPath: 'Selected locations',
+    searchPlaceholder: 'Search by name or code',
+    searchLabel: (level: string) => `Search ${level.toLowerCase()}`,
+    resultCount: (shown: number, total: number) => shown === total
+      ? `${total} ${plural(total, 'location', 'locations')}`
+      : `${shown} of ${total} locations`,
+    selectProvince: 'Select a province to see its districts.',
+    selectDistrict: 'Select a district to see its communes.',
+    empty: 'No locations found.',
+    noMatches: 'No locations match your search.',
+    loading: 'Loading locations…',
+    retry: 'Try again',
   },
 
   dashboard: {

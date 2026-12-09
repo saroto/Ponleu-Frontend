@@ -1,6 +1,6 @@
 'use client'
 
-import { ClipboardList, Users, Database, ListRestart, LayoutDashboard, ShieldCheck } from 'lucide-react'
+import { ClipboardList, Users, Database, ListRestart, LayoutDashboard, Map, ShieldCheck } from 'lucide-react'
 import { Fragment, Suspense, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
@@ -11,7 +11,7 @@ import { BrandMark } from '@/components/BrandMark'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
-import { HOME_PATH, ROUTE_KEYS, ROUTES, type RouteKey } from '@/lib/access'
+import { canOpenRoute, HOME_PATH, ROUTE_KEYS, ROUTES, type RouteKey } from '@/lib/access'
 import { useAuth } from '@/hook/auth'
 import { cn } from '@/lib/utils'
 
@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 const ICONS: Record<RouteKey, typeof Users> = {
   dashboard: LayoutDashboard,
   referrals: ClipboardList,
+  geography: Map,
   users: Users,
   sources: Database,
   jobs: ListRestart,
@@ -27,10 +28,9 @@ const ICONS: Record<RouteKey, typeof Users> = {
 const NAV = ROUTE_KEYS.map((key) => ({ key, ...ROUTES[key], icon: ICONS[key] }))
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { can } = useAuth()
+  const { me, can } = useAuth()
   const { t } = useI18n()
-  // Officers see the referral section; admin sections appear per permission.
-  const items = NAV.filter((item) => can(item.permission))
+  const items = me ? NAV.filter(({ key }) => canOpenRoute(can, key)) : []
 
   return (
     <div className="flex min-h-svh flex-col bg-muted/30">

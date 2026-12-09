@@ -38,6 +38,7 @@ export const km: Dictionary = {
   nav: {
     dashboard: 'ផ្ទាំងសង្ខេប',
     referrals: 'ការបញ្ជូនបន្ត',
+    geography: 'ភូមិសាស្ត្រ',
     users: 'អ្នកប្រើប្រាស់',
     sources: 'ប្រភពទិន្នន័យ',
     jobs: 'ការងារប្រព័ន្ធ',
@@ -84,6 +85,22 @@ export const km: Dictionary = {
     allProvinces: 'គ្រប់ខេត្ត',
     allDistricts: 'គ្រប់ស្រុក',
     allCommunes: 'គ្រប់ឃុំ',
+  },
+
+  geography: {
+    provinces: 'រាជធានី និងខេត្ត',
+    districts: 'ក្រុង ស្រុក និងខណ្ឌ',
+    communes: 'ឃុំ និងសង្កាត់',
+    locationPath: 'ទីតាំងដែលបានជ្រើសរើស',
+    searchPlaceholder: 'ស្វែងរកតាមឈ្មោះ ឬលេខកូដ',
+    searchLabel: (level) => `ស្វែងរក ${level}`,
+    resultCount: (shown, total) => shown === total ? `${total} ទីតាំង` : `${shown} នៃ ${total} ទីតាំង`,
+    selectProvince: 'ជ្រើសរើសរាជធានី ឬខេត្ត ដើម្បីមើលក្រុង ស្រុក និងខណ្ឌ។',
+    selectDistrict: 'ជ្រើសរើសក្រុង ស្រុក ឬខណ្ឌ ដើម្បីមើលឃុំ និងសង្កាត់។',
+    empty: 'រកមិនឃើញទីតាំងទេ។',
+    noMatches: 'គ្មានទីតាំងត្រូវនឹងការស្វែងរករបស់អ្នកទេ។',
+    loading: 'កំពុងផ្ទុកទីតាំង…',
+    retry: 'ព្យាយាមម្តងទៀត',
   },
 
   dashboard: {
