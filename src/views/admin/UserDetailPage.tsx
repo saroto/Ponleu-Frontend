@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useAuth } from '@/lib/auth'
+import { useAuth } from '@/hook/auth'
 import { useI18n } from '@/i18n'
 import { paths } from '@/lib/access'
 import {
@@ -23,7 +23,8 @@ import {
   useUser,
   useVillageAssignments,
 } from '@/lib/queries'
-import type { OfficerSummary, UserDetailResponse, VillageArea, VillageLocation } from '@/lib/types'
+import type { OfficerSummary, UserDetailResponse } from '@/types/auth'
+import type { VillageArea, VillageLocation } from '@/types/geography'
 import { manageableRoles } from '@/lib/roles'
 
 export function UserDetailPage() {

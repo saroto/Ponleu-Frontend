@@ -1,32 +1,28 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { i18n, type Dictionary } from '@/i18n'
+import type { PageResponse } from '@/types/api'
+import type { AuditEntry, AuditFilters } from '@/types/audit'
+import type {
+  CreateUserRequest,
+  Role,
+  UserDetailResponse,
+  UserResponse,
+  VillageAssignmentResponse,
+} from '@/types/auth'
+import type { Area, VillageArea } from '@/types/geography'
+import type { JobStatus, JobView } from '@/types/jobs'
+import type {
+  AssignReferralRequest,
+  ChangeStatusRequest,
+  CommentRequest,
+  ReferralFilters,
+  ReferralStats,
+  StatsFilters,
+} from '@/types/referral-workflow'
+import { REFERRAL_STATUSES, type ReferralDetail, type ReferralSummary } from '@/types/referrals'
+import type { SourceStatus, SyncTriggered } from '@/types/sources'
 import { api, ApiError, errorMessage } from './api'
-import {
-  REFERRAL_STATUSES,
-  type AssignReferralRequest,
-  type AuditEntry,
-  type AuditFilters,
-  type ChangeStatusRequest,
-  type Area,
-  type CommentRequest,
-  type CreateUserRequest,
-  type JobStatus,
-  type JobView,
-  type PageResponse,
-  type ReferralDetail,
-  type ReferralFilters,
-  type ReferralStats,
-  type ReferralSummary,
-  type Role,
-  type SourceStatus,
-  type StatsFilters,
-  type SyncTriggered,
-  type UserDetailResponse,
-  type UserResponse,
-  type VillageArea,
-  type VillageAssignmentResponse,
-} from './types'
 
 // ---- geography (static reference data, cache forever) ----------------------
 const forever = { staleTime: Infinity, gcTime: Infinity }

@@ -1,4 +1,4 @@
-import type { Priority, ReferralStatus } from './types'
+import type { Priority, ReferralStatus } from '@/types/referrals'
 
 // Dates, place names and enum labels depend on the language: see useI18n() in @/i18n.
 

@@ -11,14 +11,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useI18n } from '@/i18n'
 import { errorMessage, MOCK_API } from '@/lib/api'
-import { useAuth } from '@/lib/auth'
+import { useAuth } from '@/hook/auth'
 import { safeRedirect } from '@/lib/navigation'
 
 // Only exists in mock builds; elsewhere `ponleu-mock` is a stub that renders nothing.
 const MockAccounts = lazy(() => import('ponleu-mock').then((m) => ({ default: m.MockAccounts })))
 
 export function LoginPage() {
-  const { me, login } = useAuth()
+  const { me, login, isLoggingIn } = useAuth()
   const { t } = useI18n()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -27,7 +27,6 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   // Keep the error itself, not its text, so it follows a language switch.
   const [error, setError] = useState<unknown>(null)
-  const [submitting, setSubmitting] = useState(false)
 
   const from = safeRedirect(searchParams.get('from'))
 
@@ -39,15 +38,13 @@ export function LoginPage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
+    if (isLoggingIn) return
     setError(null)
-    setSubmitting(true)
     try {
       await login(username.trim(), password)
       router.replace(from)
     } catch (err) {
       setError(err)
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -127,10 +124,10 @@ export function LoginPage() {
               <Button
                 type="submit"
                 className="h-10 w-full bg-brand text-brand-foreground hover:bg-brand/90"
-                disabled={submitting}
+                disabled={isLoggingIn}
               >
-                {submitting && <Loader2 className="animate-spin" />}
-                {submitting ? t.login.signingIn : t.login.signIn}
+                {isLoggingIn && <Loader2 className="animate-spin" />}
+                {isLoggingIn ? t.login.signingIn : t.login.signIn}
               </Button>
             </form>
 

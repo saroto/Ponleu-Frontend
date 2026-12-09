@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { errorMessage } from '@/lib/api'
 import { PRIORITY_STYLE, STATUS_STYLE } from '@/lib/format'
-import type { Priority, ReferralStatus } from '@/lib/types'
+import type { Priority, ReferralStatus } from '@/types/referrals'
 import { cn } from '@/lib/utils'
 
 /** Plain styled <select>: predictable, keyboard-friendly, zero API surprises. */

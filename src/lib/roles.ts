@@ -1,4 +1,4 @@
-import type { Role } from './types'
+import type { Role } from '@/types/auth'
 
 /** Mirrors Role.canManage() in the backend. */
 export function manageableRoles(role?: Role): Role[] {

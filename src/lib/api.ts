@@ -1,7 +1,15 @@
-import type { ApiEnvelope, FieldViolation, TokenResponse } from './types'
+import axios, { isAxiosError } from 'axios'
+import type { ApiEnvelope, FieldViolation } from '@/types/api'
+import type { TokenResponse } from '@/types/auth'
 import { i18n } from '@/i18n'
 
-const BASE = '/api/v1'
+const axiosClient = axios.create({
+  baseURL: '/api/v1',
+  allowAbsoluteUrls: false,
+  timeout: 15000,
+  withCredentials: true,
+  headers: { Accept: 'application/json' },
+})
 
 /** true when started with `pnpm dev:mock`: requests go to src/mock/server.ts instead of Spring. */
 export const MOCK_API = process.env.NEXT_PUBLIC_MOCK === 'true'
@@ -20,12 +28,10 @@ export class ApiError extends Error {
   }
 }
 
-// ---- token storage ---------------------------------------------------------
-// Access token lives in memory only. Refresh token in sessionStorage so a page
-// reload keeps you logged in (hackathon trade-off; an httpOnly cookie is better).
+// ---- browser-only mock session ----------------------------------------------
 const REFRESH_KEY = 'ponleu.refresh'
 let accessToken: string | null = null
-let onSessionExpired: () => void = () => {}
+let onSessionExpired: () => void = () => { }
 
 function readRefresh(): string | null {
   try {
@@ -54,25 +60,32 @@ export const tokens = {
     writeRefresh(null)
   },
   hasRefresh: () => readRefresh() !== null,
-  refreshToken: readRefresh,
   onExpired(handler: () => void) {
     onSessionExpired = handler
+    return () => {
+      if (onSessionExpired === handler) onSessionExpired = () => {}
+    }
   },
 }
 
 // ---- refresh (single-flight so parallel 401s share one refresh) -------------
 let refreshing: Promise<boolean> | null = null
+let signingOut: Promise<void> | null = null
 
 export function refreshSession(): Promise<boolean> {
-  const refresh = readRefresh()
-  if (!refresh) return Promise.resolve(false)
+  if (signingOut) return Promise.resolve(false)
+  const refresh = MOCK_API ? readRefresh() : null
+  if (MOCK_API && !refresh) return Promise.resolve(false)
   refreshing ??= (async () => {
     try {
-      const data = await send<TokenResponse>('POST', '/auth/refresh', { refresh_token: refresh }, false)
-      tokens.set(data)
-      return true
+      if (MOCK_API) {
+        const data = await send<TokenResponse>('POST', '/auth/refresh', { refresh_token: refresh }, false)
+        tokens.set(data)
+        return true
+      }
+      return (await send<boolean>('POST', '/auth/refresh', undefined, false)) === true
     } catch {
-      tokens.clear()
+      if (MOCK_API) tokens.clear()
       return false
     } finally {
       refreshing = null
@@ -81,49 +94,59 @@ export function refreshSession(): Promise<boolean> {
   return refreshing
 }
 
+export function endSession(): Promise<void> {
+  signingOut ??= (async () => {
+    try {
+      await refreshing
+      const refresh = MOCK_API ? readRefresh() : null
+      if (MOCK_API && !refresh) return
+      await send('POST', '/auth/logout', MOCK_API ? { refresh_token: refresh } : undefined, false)
+    } finally {
+      signingOut = null
+    }
+  })()
+  return signingOut
+}
+
 // ---- core request ------------------------------------------------------------
 type Query = Record<string, string | number | boolean | null | undefined>
 
-function buildUrl(path: string, query?: Query) {
+function buildParams(query?: Query) {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null && value !== '') params.set(key, String(value))
   }
-  const qs = params.toString()
-  return `${BASE}${path}${qs ? `?${qs}` : ''}`
+  return params
 }
 
 async function send<T>(method: string, path: string, body?: unknown, auth = true, query?: Query): Promise<T> {
   const multipart = body instanceof FormData
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  // FormData sets its own multipart Content-Type with the boundary.
-  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
-  if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`
-
-  const url = buildUrl(path, query)
+  const params = buildParams(query)
   let status: number
   let envelope: ApiEnvelope<T> | null = null
 
   if (MOCK_API) {
     // In-browser fake backend (npm run dev:mock). Lazy-loaded so it never ships in real builds.
     const { handle } = await import('ponleu-mock')
-    const params = Object.fromEntries(new URL(url, window.location.origin).searchParams)
     const mockBody = multipart ? Object.fromEntries(body.entries()) : (body as Record<string, unknown> | undefined)
-    const res = await handle(method, path, params, mockBody, auth ? accessToken : null)
+    const res = await handle(method, path, Object.fromEntries(params), mockBody, auth ? accessToken : null)
     status = res.status
     envelope = res.body as ApiEnvelope<T>
   } else {
-    const res = await fetch(url, {
+    const headers: Record<string, string> = {}
+    if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
+
+    const res = await axiosClient.request<ApiEnvelope<T>>({
       method,
+      url: path,
+      params,
       headers,
-      body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
+      data: multipart ? body : JSON.stringify(body),
+      // The API wrapper handles HTTP statuses and backend error codes together.
+      validateStatus: () => true,
     })
     status = res.status
-    try {
-      envelope = (await res.json()) as ApiEnvelope<T>
-    } catch {
-      /* empty or non-JSON body */
-    }
+    envelope = res.data
   }
 
   if (status >= 400 || envelope?.status === 'ERROR') {
@@ -139,38 +162,39 @@ async function send<T>(method: string, path: string, body?: unknown, auth = true
 
 /** Authenticated request: on 401 it refreshes once and retries. */
 async function request<T>(method: string, path: string, opts: { body?: unknown; query?: Query } = {}): Promise<T> {
-  if (!accessToken && tokens.hasRefresh()) await refreshSession()
+  return withSession(() => send<T>(method, path, opts.body, true, opts.query))
+}
+
+async function withSession<T>(sendRequest: () => Promise<T>): Promise<T> {
+  if (MOCK_API && !accessToken && tokens.hasRefresh()) await refreshSession()
   try {
-    return await send<T>(method, path, opts.body, true, opts.query)
+    return await sendRequest()
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401 && (await refreshSession())) {
-      return send<T>(method, path, opts.body, true, opts.query)
-    }
-    if (err instanceof ApiError && err.status === 401) onSessionExpired()
+    if (!(err instanceof ApiError) || err.status !== 401) throw err
+    if (await refreshSession()) return sendRequest()
+    onSessionExpired()
     throw err
   }
 }
 
 /** GET a binary resource (e.g. an evidence photo) with the access token; refreshes once on 401. */
 async function fetchBlob(path: string): Promise<Blob> {
-  const once = async () => {
+  return withSession(async () => {
     if (MOCK_API) {
       const { handleBlob } = await import('ponleu-mock')
       const res = await handleBlob(path, accessToken)
       if (res.status >= 400) throw new ApiError(res.status, 'HTTP_' + res.status, i18n().t.errors.fileLoad)
       return res.blob!
     }
-    const res = await fetch(buildUrl(path), { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} })
-    if (!res.ok) throw new ApiError(res.status, 'HTTP_' + res.status, i18n().t.errors.fileLoad)
-    return res.blob()
-  }
-  if (!accessToken && tokens.hasRefresh()) await refreshSession()
-  try {
-    return await once()
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401 && (await refreshSession())) return once()
-    throw err
-  }
+    const res = await axiosClient.get<Blob>(path, {
+      responseType: 'blob',
+      validateStatus: () => true,
+    })
+    if (res.status < 200 || res.status >= 300) {
+      throw new ApiError(res.status, 'HTTP_' + res.status, i18n().t.errors.fileLoad)
+    }
+    return res.data
+  })
 }
 
 export const api = {
@@ -198,7 +222,6 @@ export function errorMessage(err: unknown): string {
     const fields = err.errors.map((e) => `${e.field}: ${e.message}`).join(', ')
     return fields ? `${message} (${fields})` : message
   }
-  // fetch() rejects with a TypeError when the server can't be reached at all.
-  if (err instanceof TypeError) return t.errors.network
+  if (err instanceof TypeError || (isAxiosError(err) && !err.response)) return t.errors.network
   return err instanceof Error ? err.message : t.errors.generic
 }

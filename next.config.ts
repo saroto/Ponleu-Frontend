@@ -18,16 +18,6 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  async rewrites() {
-    const apiTarget = process.env.API_TARGET?.trim() || "http://localhost:8080";
-    const apiUrl = process.env.API_URL?.trim() || `${apiTarget.replace(/\/+$/, "")}/api/v1`;
-    return [
-      {
-        source: "/api/v1/:path*",
-        destination: `${apiUrl.replace(/\/+$/, "")}/:path*`,
-      },
-    ];
-  },
 };
 
 export default nextConfig;

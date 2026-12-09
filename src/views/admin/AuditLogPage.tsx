@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useI18n } from '@/i18n'
 import { canVisit, paths } from '@/lib/access'
-import { useAuth } from '@/lib/auth'
+import { useAuth } from '@/hook/auth'
 import { useAuditLog, useUsers } from '@/lib/queries'
 import {
   AUDIT_ACTIONS,
@@ -18,7 +18,7 @@ import {
   type AuditEntry,
   type AuditOutcome,
   type AuditResource,
-} from '@/lib/types'
+} from '@/types/audit'
 import { cn } from '@/lib/utils'
 
 const PAGE_SIZE = 50

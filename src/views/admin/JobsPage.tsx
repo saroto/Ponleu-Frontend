@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useAuth } from '@/lib/auth'
+import { useAuth } from '@/hook/auth'
 import { useI18n } from '@/i18n'
 import { useJobs, useRetryJob } from '@/lib/queries'
-import { JOB_STATUSES, type JobStatus } from '@/lib/types'
+import { JOB_STATUSES, type JobStatus } from '@/types/jobs'
 
 export function JobsPage() {
   const { can } = useAuth()

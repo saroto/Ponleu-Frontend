@@ -1,0 +1,91 @@
+// Mirrors the Java records/enums in ponleu-backend. Keep in sync by hand.
+
+import type { CommuneLocation, VillageArea, VillageLocation } from './geography'
+
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'OFFICER'
+
+export type Permission =
+  | 'REFERRAL_VIEW'
+  | 'REFERRAL_VIEW_ALL'
+  | 'PERSON_DATA_VIEW'
+  | 'USER_VIEW'
+  | 'USER_MANAGE'
+  | 'VILLAGE_ASSIGN'
+  | 'SOURCE_VIEW'
+  | 'SOURCE_SYNC'
+  | 'JOB_VIEW'
+  | 'JOB_RETRY'
+  // Proposed (docs/backend-contract.md): not in Permission.java yet, so the real
+  // backend never grants them and the matching UI stays hidden.
+  | 'REFERRAL_UPDATE'
+  | 'REFERRAL_ASSIGN'
+  | 'AUDIT_VIEW'
+
+export interface TokenResponse {
+  token_type: string
+  access_token: string
+  expires_in: number
+  refresh_token: string
+  refresh_token_expires_in: number
+}
+
+export interface UserResponse {
+  id: number
+  username: string
+  fullName: string
+  role: Role
+  active: boolean
+  createdAt: string
+}
+
+export interface UserDetailResponse {
+  user: UserResponse
+  permissions: Permission[]
+  villages: VillageLocation[]
+}
+
+export interface OfficerSummary {
+  id: number
+  username: string
+  fullName: string
+}
+
+export interface CreateUserRequest {
+  username: string
+  fullName: string
+  password: string
+  role: Role
+}
+
+export interface VillageAssignmentResponse {
+  village: VillageArea
+  officers: OfficerSummary[]
+}
+
+export interface AuthLoginRequest {
+  username: string
+  password: string
+}
+
+export type LoginPermission =
+  | 'TASK_VIEW'
+  | 'TASK_VIEW_ALL'
+  | 'TASK_WORK'
+  | 'TASK_ASSIGN'
+  | 'PERSON_DATA_VIEW'
+  | 'DASHBOARD_VIEW'
+  | 'EXCHANGE_LOG_VIEW'
+  | 'USER_VIEW'
+  | 'USER_MANAGE'
+  | 'COMMUNE_ASSIGN'
+  | 'JOB_VIEW'
+  | 'JOB_RETRY'
+
+export interface LoginResponse extends TokenResponse {
+  token_type: 'Bearer'
+  profile: {
+    user: UserResponse
+    permissions: LoginPermission[]
+    communes: CommuneLocation[]
+  }
+}

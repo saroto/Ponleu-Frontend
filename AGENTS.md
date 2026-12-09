@@ -36,3 +36,9 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+## Implementing features that call the API
+
+- Use the shared Axios client exported as `api` from `@/lib/api`. Feature code should make API requests through this client so it shares the app's authentication, error handling, and mock support.
+- Put endpoint calls in a feature service under `src/service/<feature>.service.ts`. Create the service for a new feature and extend the existing service when the feature already has one. If the developer explicitly owns a service change, use the agreed service interface.
+- Put feature hooks under `src/hook/` and use `@tanstack/react-query`. Use `useQuery` for reads and `useMutation` for writes. Hooks call the feature service and update or invalidate the affected query data after successful writes.

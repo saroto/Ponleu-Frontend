@@ -107,13 +107,17 @@ sequenceDiagram
     B->>N: GET /referrals
     N-->>B: Prerendered shell (sidebar frame, skeleton). No user data.
     Note over B: React hydrates. Language and theme come from localStorage.
-    B->>N: POST /api/v1/auth/refresh (refresh token from sessionStorage)
-    N->>S: proxied by rewrites()
-    S-->>B: new access token
-    B->>S: GET /api/v1/auth/me (via proxy): user, role, permissions, villages
+    B->>N: POST /api/v1/auth/refresh (HttpOnly refresh cookie)
+    N->>S: POST /api/v1/auth/refresh (refresh token in backend request body)
+    S-->>N: new tokens
+    N-->>B: updated HttpOnly cookies
+    B->>N: GET /api/v1/auth/me
+    N->>S: GET /api/v1/auth/me (Bearer token)
     Note over B: AuthProvider has `me`. Guard checks ROUTES.referrals.permission.
-    B->>S: GET /api/v1/referrals?... and /referrals/stats (Bearer token)
-    S-->>B: data scoped to the user's villages
+    B->>N: GET /api/v1/referrals?... and /referrals/stats
+    N->>S: forwarded requests (Bearer token)
+    S-->>N: data scoped to the user's villages
+    N-->>B: scoped data
     Note over B: TanStack Query caches it; the view renders.
 ```
 
@@ -135,12 +139,13 @@ sequenceDiagram
 
 | Item | Where it lives | Why |
 |---|---|---|
-| Access token (short-lived JWT) | Memory only (`api.ts`) | Can't be read back from storage after an XSS. Lost on reload, and the refresh token gets a new one. |
-| Refresh token | `sessionStorage` | Survives reloads, but not closing the tab; not shared between tabs. |
+| Access token (short-lived JWT) | HttpOnly `access_token` cookie | The API route reads it to authorize backend requests. |
+| Refresh token | HttpOnly `refresh_token` cookie | The auth endpoints read it to rotate or revoke the session. |
 | Profile + permissions | `AuthProvider` state (`me`) | From `GET /auth/me` after login or refresh. |
 
-- `api.ts` adds `Authorization: Bearer …` to every call. On a **401** it refreshes once and retries. If that fails
+- The API route adds `Authorization: Bearer …` to backend calls. On a **401**, `api.ts` refreshes once and retries. If that fails
   too, the session is cleared and the user lands on `/login`.
+- Mock mode keeps its access token in memory and its refresh token in `sessionStorage`.
 - `/login?from=` only accepts same-origin paths (`safeRedirect`), so the link can't send users to another site.
 - Logout calls the backend (which revokes the refresh token), clears the tokens and empties the query cache, so the
   next user on a shared computer sees nothing that was cached.
@@ -218,10 +223,8 @@ It is the single source for:
   validates every layout and requires it to render `{children}`. A layout that hides its children until the
   browser knows the session breaks instant navigation (an earlier version did this). So the `(console)` layout
   only renders the shell and the signed-out redirect, and each page gates itself.
-- **No `proxy.ts` (middleware) check.** The session lives in the browser (memory and sessionStorage), not in a
-  cookie, so the server can't know who is asking for a page. If the refresh token moves to an `HttpOnly` cookie
-  later, `src/proxy.ts` can redirect signed-out users before any HTML is sent. It still can't replace the backend
-  checks.
+- **Page guards.** The console shell redirects signed-out users after restoring the session. The API route handles
+  cookies, and the backend enforces permissions and data scope.
 
 ### 5.5 Adding a protected page
 
@@ -244,7 +247,7 @@ It is the single source for:
 
 ### 5.6 Adding a permission
 
-Add it to `Permission` in `src/lib/types.ts`, to the mock's `ALL_PERMISSIONS` and `permissionsOf`, and to the
+Add it to `Permission` in `src/types/auth.ts`, to the mock's `ALL_PERMISSIONS` and `permissionsOf`, and to the
 `permission` labels in both dictionaries (shown on the user detail page). Then use it with `can('NEW_PERMISSION')`
 or put it in `ROUTES`.
 
@@ -310,7 +313,7 @@ PENDING_REVIEW → APPROVED → IN_ASSESSMENT → RESOLVED
 |---|---|
 | `cacheComponents: true` | Anything that reads `useSearchParams`, `useParams` or `usePathname` must be under `<Suspense>`; every `page.tsx` wraps its view in one. Layouts must always render `{children}`. |
 | `partialPrefetching: true` | Links prefetch the static shell of the next page. |
-| `rewrites()` | `/api/v1/*` is proxied to `API_URL`, which defaults to `http://localhost:8080/api/v1`. The browser sees one origin, so Spring needs no CORS. |
+| `/api/v1/*` Route Handler | Forwards to the configured backend and manages auth cookies. The browser sees one origin, so Spring needs no CORS for these requests. |
 | `turbopack.resolveAlias` | `ponleu-mock` points to `src/mock/index.ts` in mock mode, otherwise to a stub. |
 | Tab titles | Pages render `<DocumentTitle>` (React 19 `<title>`) instead of route `metadata`, because only the browser knows the chosen language. |
 
@@ -346,14 +349,15 @@ Data the backend sends as free text (reasons, remarks, field validation messages
 ```bash
 pnpm install
 pnpm lint
-API_URL=https://api.example.com/api/v1 pnpm build
-pnpm start
+pnpm build
+API_URL=https://api.example.com/api/v1 pnpm start
 ```
 
 | Variable | When | Purpose |
 |---|---|---|
-| `API_URL` | dev startup or build time | Full backend base URL for the `/api/v1` proxy |
-| `API_TARGET` | dev startup or build time | Backend origin used with `/api/v1` when `API_URL` is unset |
+| `API_URL` | server runtime | Backend base URL for the `/api/v1` proxy |
+| `NEXT_PUBLIC_API_URL` | build time | Compatibility fallback for `API_URL` |
+| `API_TARGET` | server runtime | Backend origin used with `/api/v1` when the URL variables are unset |
 | `NEXT_PUBLIC_MOCK` | build time | `true` only for demos; never in production |
 
 The server only serves static shells and proxies `/api`, so it needs little CPU or memory. Put it behind HTTPS:

@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { humanize } from '@/lib/format'
-import type { Area, ReferralStatus } from '@/lib/types'
+import type { Area } from '@/types/geography'
+import type { ReferralStatus } from '@/types/referrals'
 import { en, type Dictionary } from './en'
 import { km } from './km'
 

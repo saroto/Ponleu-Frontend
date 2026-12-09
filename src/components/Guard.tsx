@@ -6,7 +6,7 @@ import { DocumentTitle, EmptyState } from '@/components/common'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
 import { paths, ROUTES, type RouteKey } from '@/lib/access'
-import { useAuth } from '@/lib/auth'
+import { useAuth } from '@/hook/auth'
 
 /**
  * Sends signed-out visitors to /login?from=<here>. Renders nothing.

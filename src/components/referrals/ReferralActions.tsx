@@ -5,10 +5,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { useAuth } from '@/lib/auth'
+import { useAuth } from '@/hook/auth'
 import { useI18n } from '@/i18n'
 import { useAssignReferral, useCommentReferral, useUsers, useVillageAssignments } from '@/lib/queries'
-import type { ReferralDetail } from '@/lib/types'
+import type { ReferralDetail } from '@/types/referrals'
 import { isClosed, REMARKS_MAX } from '@/lib/workflow'
 
 /**

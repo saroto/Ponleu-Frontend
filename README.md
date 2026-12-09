@@ -7,7 +7,7 @@ Next.js 16 (App Router, Turbopack) + TypeScript, Tailwind + shadcn/ui (Base UI),
 ```bash
 pnpm install
 pnpm dev:mock   # no backend needed: in-browser mock API (mock/server.ts)
-pnpm dev        # real backend: /api/v1 is proxied to http://localhost:8080/api/v1 by default
+pnpm dev        # real backend: /api/v1 is forwarded to the configured backend
 pnpm build      # type-check + production build (mock code is replaced by a stub)
 pnpm start      # serve the production build
 pnpm lint
@@ -31,9 +31,9 @@ How the app is put together (request flow, auth, RBAC, data layer, how to add a 
 | `src/views/{auth,referrals,admin}/` | One client component per page, grouped like the routes. |
 | `src/components/referrals/` | Status dialog, actions panel, evidence gallery/upload. |
 | `src/components/` | Shell (AppShell, Guard, Providers, Preferences) and shared UI. `ui/` is shadcn. |
-| `src/lib/types.ts` | DTOs/enums mirrored from the Java records. Update when the backend changes. |
-| `src/lib/api.ts` | Fetch client: unwraps `{status, code, message, data, errors}`, refreshes once on 401, throws `ApiError`. |
-| `src/lib/auth.tsx` | Session + `can(permission)`. Access token in memory, refresh token in sessionStorage. |
+| `src/types/` | DTOs and enums grouped by domain. Update when the backend changes. |
+| `src/lib/api.ts` | Axios client. Unwraps API responses, refreshes once on 401, and throws `ApiError`. |
+| `src/lib/auth.tsx` | Session and `can(permission)`. The API route manages HttpOnly cookies in real-backend mode. |
 | `src/lib/queries.ts` | One TanStack Query hook per endpoint. |
 | `src/lib/workflow.ts` | Referral state machine, resolution reasons, required-remarks and evidence rules. |
 | `src/i18n/` | English/Khmer dictionaries and `useI18n()` (dates, places, enum labels). |
@@ -41,15 +41,14 @@ How the app is put together (request flow, auth, RBAC, data layer, how to add a 
 
 ## How it uses Next.js
 
-- **Client-rendered data.** Every API call carries the user's Bearer token from the browser, so pages are Client Components
-  (`'use client'` in `src/views/`). The server prerenders the static shell (sidebar, skeletons); data loads in the browser.
+- **Client-rendered data.** Views fetch data in the browser. The Next.js API route reads the access cookie
+  and attaches the Bearer token before forwarding requests to the backend. The server prerenders the static shell.
 - **Auth is client-side.** `AuthRedirect` in the `(console)` layout sends signed-out users to `/login?from=…`, and
   `<Guard route>` in each page (permission from `src/lib/access.ts`) hides content until the session is known. The backend still enforces every permission.
 - **Cache Components is on** (`next.config.ts`). Anything reading `useSearchParams` / `useParams` / `usePathname` must sit
   under a `<Suspense>`, and layouts must always render `{children}`, or `next dev` reports instant-navigation errors.
-- **Backend proxy.** Set `API_URL` in `.env.local` or the environment before `pnpm dev` or `pnpm build`, for example `API_URL=https://api.example.com/api/v1`.
-  Requests to `/api/v1/*` use that backend base URL. If `API_URL` is unset, the proxy uses `API_TARGET` as the backend origin and appends `/api/v1`.
-  The default origin is `http://localhost:8080`.
+- **Backend proxy.** Set `API_URL` in `.env.local` or the server environment, for example `API_URL=https://api.example.com/api/v1`.
+  The `/api/v1/*` route also accepts `NEXT_PUBLIC_API_URL` or `API_TARGET` as fallbacks.
 - **Mock mode.** `NEXT_PUBLIC_MOCK=true` (set by `pnpm dev:mock`) makes `src/lib/api.ts` call the in-browser mock, and
   `turbopack.resolveAlias` points `ponleu-mock` at `src/mock/index.ts`. Without it, `ponleu-mock` is `src/mock/disabled.ts`,
   so production bundles contain no mock code, demo passwords or seed data.
