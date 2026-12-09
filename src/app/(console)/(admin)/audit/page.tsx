@@ -1,0 +1,14 @@
+import { Suspense } from 'react'
+import { Guard } from '@/components/Guard'
+import { Skeleton } from '@/components/ui/skeleton'
+import { AuditLogPage } from '@/views/admin/AuditLogPage'
+
+export default function Page() {
+  return (
+    <Guard route="audit">
+      <Suspense fallback={<Skeleton className="h-96" />}>
+        <AuditLogPage />
+      </Suspense>
+    </Guard>
+  )
+}

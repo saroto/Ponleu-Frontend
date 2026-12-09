@@ -19,7 +19,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./src/*"],
+      "ponleu-mock": ["./src/mock/index.ts"]
     }
   },
   "include": [
