@@ -11,6 +11,7 @@ export interface ApiEnvelope<T> {
   message: string
   data: T
   errors: FieldViolation[]
+  meta?: { current_page: number; last_page: number; total: number; per_page?: number }
 }
 
 export interface PageResponse<T> {
@@ -24,5 +25,5 @@ export interface ApiResponse<T> {
     data: T;
     message: string;
     status: number;
-    error?: any;
+    error?: unknown;
 }

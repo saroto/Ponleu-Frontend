@@ -11,7 +11,6 @@ import type {
   VillageAssignmentResponse,
 } from '@/types/auth'
 import type { Area, VillageArea } from '@/types/geography'
-import type { JobStatus, JobView } from '@/types/jobs'
 import type {
   AssignReferralRequest,
   ChangeStatusRequest,
@@ -238,25 +237,6 @@ export const useSyncSource = () => {
     onSuccess: (data) => {
       notify((t) => t.toast.syncQueued(data.sourceCode, data.jobsQueued))
       qc.invalidateQueries({ queryKey: ['sources'] })
-      qc.invalidateQueries({ queryKey: ['jobs'] })
-    },
-    onError: (err) => toast.error(errorMessage(err)),
-  })
-}
-
-export const useJobs = (status: JobStatus, limit = 50) =>
-  useQuery({
-    queryKey: ['jobs', status, limit],
-    queryFn: () => api.get<JobView[]>('/admin/jobs', { status, limit }),
-    refetchInterval: 5_000,
-  })
-
-export const useRetryJob = () => {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: number) => api.post<JobView>(`/admin/jobs/${id}/retry`),
-    onSuccess: (job) => {
-      notify((t) => t.toast.jobRequeued(job.id))
       qc.invalidateQueries({ queryKey: ['jobs'] })
     },
     onError: (err) => toast.error(errorMessage(err)),

@@ -17,11 +17,13 @@ import type {
   OfficerSummary,
   Permission,
   Role,
+  UserDetail,
   UserDetailResponse,
   UserResponse,
 } from '@/types/auth'
 import type { Area, VillageArea, VillageLocation } from '@/types/geography'
-import type { JobStatus, JobView } from '@/types/jobs'
+import { OVERSIGHT_JOB_TYPES, type JobStatus, type JobView } from '@/types/jobs'
+import type { ExchangeLog, OversightDashboard, Submission } from '@/types/oversight'
 import type { ReferralStats } from '@/types/referral-workflow'
 import {
   PRIORITIES,
@@ -59,6 +61,7 @@ interface UserRow {
   role: Role
   active: boolean
   createdAt: string
+  sessionVersion?: number
 }
 interface VillageRow extends VillageArea {
   communeCode: string
@@ -127,6 +130,7 @@ interface Db {
   referrals: ReferralRow[]
   events: EventRow[]
   jobs: JobView[]
+  oversight?: { submissions: { taskId: number; summary: Submission }[]; exchanges: ExchangeLog[] }
   checkpoints: Record<string, CheckpointStatus[]>
   audit: AuditRow[]
   seq: { user: number; referral: number; job: number; audit: number; evidence?: number }
@@ -222,6 +226,9 @@ const ALL_PERMISSIONS: Permission[] = [
   'USER_VIEW',
   'USER_MANAGE',
   'VILLAGE_ASSIGN',
+  'COMMUNE_ASSIGN',
+  'DASHBOARD_VIEW',
+  'EXCHANGE_LOG_VIEW',
   'SOURCE_VIEW',
   'SOURCE_SYNC',
   'JOB_VIEW',
@@ -275,11 +282,13 @@ const ERRORS = {
   REFERRAL_NOT_FOUND: [404, 'Referral not found'],
   SOURCE_NOT_FOUND: [404, 'Data source not found'],
   JOB_NOT_FOUND: [404, 'Job not found'],
+  SUBMISSION_NOT_FOUND: [404, 'Submission not found'],
   USERNAME_TAKEN: [409, 'Username is already taken'],
   NOT_AN_OFFICER: [409, 'Villages can only be assigned to officers'],
   VILLAGE_OUTSIDE_COMMUNE: [400, 'Every village must belong to the given commune'],
   PULL_NOT_SUPPORTED: [409, 'This data source does not support scheduled pull'],
   JOB_NOT_FAILED: [409, 'Only failed jobs can be retried'],
+  SUBMISSION_NOT_FAILED: [409, 'Only a failed submission can be sent again'],
   // Proposed (docs/backend-contract.md)
   INVALID_STATUS_TRANSITION: [409, 'The referral cannot move to that status from its current one'],
   REFERRAL_CLOSED: [409, 'The referral is resolved or rejected and can no longer change'],
@@ -373,7 +382,7 @@ function evaluate(r: Returnee, s: IdpoorRow | undefined): Decision {
 const now = () => new Date().toISOString()
 
 function addJob(db: Db, type: JobView['type'], targetId: number | null, status: JobStatus, lastError: string | null = null) {
-  const target = { SYNC_SOURCE: 'CHECKPOINT', VERIFY_EVENT: 'EVENT', EVALUATE_EVENT: 'EVENT', RECONCILE_REFERRAL: 'REFERRAL', DELIVER_NOTIFICATION: 'NOTIFICATION' } as const
+  const target = { MATCH_RETURNEE: 'RETURNEE', SEND_SUBMISSION: 'SUBMISSION', SYNC_SOURCE: 'CHECKPOINT', VERIFY_EVENT: 'EVENT', EVALUATE_EVENT: 'EVENT', RECONCILE_REFERRAL: 'REFERRAL', DELIVER_NOTIFICATION: 'NOTIFICATION' } as const
   const ts = now()
   db.jobs.push({
     id: ++db.seq.job,
@@ -634,15 +643,17 @@ export function resetMockData() {
 // ---------------------------------------------------------------------------
 const tokenFor = (u: UserRow): Omit<LoginResponse, 'profile'> => ({
   token_type: 'Bearer',
-  access_token: `mock-access-${u.id}`,
+  access_token: `mock-access-${u.id}-${u.sessionVersion ?? 0}`,
   expires_in: 3600,
-  refresh_token: `mock-refresh-${u.id}-${Math.random().toString(36).slice(2)}`,
+  refresh_token: `mock-refresh-${u.id}-${u.sessionVersion ?? 0}-${Math.random().toString(36).slice(2)}`,
   refresh_token_expires_in: 43200,
 })
 function userFromToken(token: string | null, prefix: string): UserRow | null {
-  const id = token?.startsWith(prefix) ? Number(token.slice(prefix.length).split('-')[0]) : NaN
-  const u = db.users.find((x) => x.id === id)
-  return u?.active ? u : null
+  if (!token?.startsWith(prefix)) return null
+  const [id, version, nonce] = token.slice(prefix.length).split('-')
+  const sessionVersion = prefix === 'mock-refresh-' && !nonce ? 0 : Number(version ?? 0)
+  const u = db.users.find((x) => x.id === Number(id))
+  return u?.active && (u.sessionVersion ?? 0) === sessionVersion ? u : null
 }
 
 const userResponse = (u: UserRow): UserResponse => ({
@@ -674,14 +685,27 @@ function scopeOf(userId: number) {
   }
 }
 
+function communeUserDetail(u: UserRow): UserDetail {
+  const permissions: LoginPermission[] = u.role === 'OFFICER'
+    ? ['TASK_VIEW', 'TASK_WORK', 'PERSON_DATA_VIEW']
+    : ['TASK_VIEW', 'TASK_VIEW_ALL', 'TASK_ASSIGN', 'DASHBOARD_VIEW', 'EXCHANGE_LOG_VIEW', 'USER_VIEW', 'USER_MANAGE', 'COMMUNE_ASSIGN', 'JOB_VIEW', 'JOB_RETRY']
+  return { user: userResponse(u), permissions, communes: [...scopeOf(u.id).communeCodes].sort().map(communeLocation) }
+}
+
 /** Route -> required permission, same order as SecurityConfig (plus the proposed routes). */
 function requiredPermission(method: string, path: string): Permission | null {
+  if (path === '/dashboard') return 'DASHBOARD_VIEW'
+  if (path === '/exchange-logs') return 'EXCHANGE_LOG_VIEW'
+  if (path === '/jobs' || path === '/submissions') return 'JOB_VIEW'
+  if (/^\/(jobs|submissions)\/\d+\/(retry|resend)$/.test(path)) return 'JOB_RETRY'
   if (path === '/admin/audit') return 'AUDIT_VIEW'
   if (method === 'PUT' && /^\/referrals\/\d+\/assignment$/.test(path)) return 'REFERRAL_ASSIGN'
   if (method === 'POST' && /^\/referrals\/\d+\/(status|comments|evidence)$/.test(path)) return 'REFERRAL_UPDATE'
   if (method === 'DELETE' && /^\/referrals\/\d+\/evidence\/\d+$/.test(path)) return 'REFERRAL_UPDATE'
   if (/^\/admin\/users\/\d+\/(villages|communes)/.test(path) || path === '/admin/village-assignments') return 'VILLAGE_ASSIGN'
   if (path.startsWith('/admin/users')) return method === 'GET' ? 'USER_VIEW' : 'USER_MANAGE'
+  if (path === '/commune-assignments' || /^\/users\/\d+\/communes(?:\/|$)/.test(path)) return 'COMMUNE_ASSIGN'
+  if (path === '/users' || path.startsWith('/users/')) return method === 'GET' ? 'USER_VIEW' : 'USER_MANAGE'
   if (path.startsWith('/admin/sources')) return method === 'GET' ? 'SOURCE_VIEW' : 'SOURCE_SYNC'
   if (path.startsWith('/admin/jobs')) return method === 'GET' ? 'JOB_VIEW' : 'JOB_RETRY'
   if (path.startsWith('/referrals')) return 'REFERRAL_VIEW'
@@ -708,6 +732,15 @@ function revokeVillage(actorId: number, officerId: number, villageId: number) {
   audit(actorId, 'REVOKE', 'VILLAGE_ASSIGNMENT', String(officerId), villages.get(villageId)!.communeCode, 'ALLOWED', villageId)
 }
 
+function reassignOpenTasks(communeCodes: Set<string>, fromOfficer: number | null) {
+  for (const task of db.referrals) {
+    if (task.officerId !== fromOfficer || !communeCodes.has(task.communeCode) || isClosed(task.status)) continue
+    task.officerId = task.villageId == null
+      ? db.users.find((user) => user.active && scopeOf(user.id).communeCodes.has(task.communeCode))?.id ?? null
+      : leastLoadedOfficer(db, task.villageId)
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
@@ -717,6 +750,57 @@ const ok = (data: unknown, code = 'OK', message = 'Success', status = 200) => ({
   status,
   body: { status: 'SUCCESS', code, message, data, errors: [] },
 })
+
+function oversightData() {
+  if (!db.oversight) {
+    const createdAt = now()
+    db.oversight = {
+      submissions: [
+        { taskId: 1, summary: { id: 1, ministry: 'MLVT', transactionId: 'MOCK-MLVT-1', status: 'FAILED', response: null, lastError: 'Upstream request timed out', sentAt: null } },
+        { taskId: 1, summary: { id: 2, ministry: 'IDPOOR', transactionId: 'MOCK-IDPOOR-1', status: 'SENT', response: 'Accepted', lastError: null, sentAt: createdAt } },
+      ],
+      exchanges: [
+        { direction: 'OUTBOUND', ministry: 'MLVT', transactionId: 'MOCK-MLVT-1', recordReference: 'MOCK-RET-1', fields: ['recordId', 'returnDate', 'address.communeCode'], outcome: 'FAILED', createdAt },
+        { direction: 'OUTBOUND', ministry: 'IDPOOR', transactionId: 'MOCK-IDPOOR-1', recordReference: 'MOCK-HH-1', fields: ['householdId', 'assessment.status'], outcome: 'SENT', createdAt },
+        { direction: 'INBOUND', ministry: 'MLVT', transactionId: 'MOCK-INTAKE-1', recordReference: 'MOCK-RET-1', fields: ['recordId', 'returnDate'], outcome: 'ACCEPTED', createdAt },
+      ],
+    }
+    addJob(db, 'SEND_SUBMISSION', 1, 'FAILED', 'Upstream request timed out')
+    addJob(db, 'MATCH_RETURNEE', 1, 'SUCCEEDED')
+  }
+  return db.oversight
+}
+
+function oversightDashboard(): OversightDashboard {
+  const { submissions } = oversightData()
+  const count = (...statuses: ReferralStatus[]) => db.referrals.filter((row) => statuses.includes(row.status)).length
+  return {
+    returneesReceived: dataset.mlvt_returnees.length,
+    householdsReceived: dataset.idpoor_household_statuses.length,
+    returneesWithoutTicket: dataset.mlvt_returnees.length - db.events.filter((event) => event.referralId != null).length,
+    ticketsByStatus: {
+      PENDING: count('PENDING_REVIEW', 'APPROVED'), IN_PROGRESS: count('IN_ASSESSMENT'),
+      ON_HOLD: count('VERIFICATION_REQUIRED', 'FOLLOW_UP_REQUIRED'), COMPLETED: count('RESOLVED', 'REJECTED'),
+    },
+    waitingForAdmin: {
+      MISSING_NATIONAL_ID: 0, MISSING_LOCATION: 0,
+      UNKNOWN_COMMUNE: dataset.mlvt_returnees.filter((row) => !communes.has(row.commune_code ?? '')).length,
+      NO_OFFICER_FOR_COMMUNE: db.referrals.filter((row) => row.officerId == null && !isClosed(row.status)).length,
+      RETURNED_BY_OFFICER: 0,
+    },
+    visitsCompleted: 0,
+    averageDaysFromReturnToVisit: null,
+    sentToMinistries: submissions.filter(({ summary }) => summary.status === 'SENT').length,
+    failedToSend: submissions.filter(({ summary }) => summary.status === 'FAILED').length,
+  }
+}
+
+function oversightPage<T>(rows: T[], query: Query) {
+  const page = Math.max(1, Number(query.page) || 1)
+  const size = Math.min(100, Math.max(1, Number(query.per_page) || 20))
+  const response = ok(rows.slice((page - 1) * size, page * size))
+  return { ...response, body: { ...response.body, meta: { current_page: page, per_page: size, last_page: Math.max(1, Math.ceil(rows.length / size)), total: rows.length } } }
+}
 
 export async function handle(method: string, path: string, query: Query, body: Body, token: string | null) {
   await new Promise((r) => setTimeout(r, 150 + Math.random() * 250)) // feel like a network
@@ -789,11 +873,7 @@ function route(method: string, path: string, query: Query, body: Body, token: st
       throw new MockError('INVALID_CREDENTIALS')
     }
     audit(u.id, 'LOGIN', 'SESSION', `mock-session-${u.id}`, null, 'ALLOWED')
-    const permissions: LoginPermission[] = u.role === 'OFFICER'
-      ? ['TASK_VIEW', 'TASK_WORK', 'PERSON_DATA_VIEW']
-      : ['TASK_VIEW', 'TASK_VIEW_ALL', 'TASK_ASSIGN', 'USER_VIEW', 'USER_MANAGE', 'COMMUNE_ASSIGN', 'JOB_VIEW', 'JOB_RETRY']
-    const communes = u.role === 'OFFICER' ? [...scopeOf(u.id).communeCodes].sort().map(communeLocation) : []
-    const response: LoginResponse = { ...tokenFor(u), profile: { user: userResponse(u), permissions, communes } }
+    const response: LoginResponse = { ...tokenFor(u), profile: communeUserDetail(u) }
     return ok(response, 'LOGGED_IN', 'Logged in')
   }
   if (method === 'POST' && path === '/auth/refresh') {
@@ -1006,6 +1086,17 @@ function route(method: string, path: string, query: Query, body: Body, token: st
   }
 
   // ---- users ----
+  if (method === 'GET' && path === '/users') {
+    const role = query['filter[role]']
+    const active = query['filter[active]']
+    const sort = query.sort === 'fullName' || query.sort === 'role' || query.sort === 'createdAt' ? query.sort : 'username'
+    const page = Math.max(1, Number(query.page) || 1)
+    const size = Math.min(100, Math.max(1, Number(query.per_page) || 100))
+    const users = db.users.filter((user) => (!role || user.role === role) && (!active || String(user.active) === active))
+      .sort((left, right) => left[sort].localeCompare(right[sort]) || left.id - right.id)
+    const response = ok(users.slice((page - 1) * size, page * size).map(userResponse))
+    return { ...response, body: { ...response.body, meta: { current_page: page, last_page: Math.ceil(users.length / size), total: users.length } } }
+  }
   if (method === 'GET' && path === '/admin/users') {
     return ok(
       db.users
@@ -1014,7 +1105,7 @@ function route(method: string, path: string, query: Query, body: Body, token: st
         .map(userResponse),
     )
   }
-  if (method === 'POST' && path === '/admin/users') {
+  if (method === 'POST' && (path === '/users' || path === '/admin/users')) {
     const username = String(body?.username ?? '')
     const fullName = String(body?.fullName ?? '').trim()
     const password = String(body?.password ?? '')
@@ -1032,6 +1123,69 @@ function route(method: string, path: string, query: Query, body: Body, token: st
     db.users.push(u)
     audit(actor.id, 'CREATE', 'USER', String(u.id), null, 'ALLOWED')
     return { ...ok(userResponse(u), 'USER_CREATED', 'User created'), status: 201 }
+  }
+  r = m(/^\/users\/(\d+)$/)
+  if (r && (method === 'GET' || method === 'PATCH')) {
+    const u = db.users.find((user) => user.id === Number(r![1]))
+    if (!u) throw new MockError('USER_NOT_FOUND')
+    if (method === 'GET') return ok(communeUserDetail(u))
+    if (!canManage(actor.role, u.role)) throw new MockError('ROLE_NOT_ALLOWED')
+    if (typeof body?.active !== 'boolean') throw invalid('active', 'must not be null')
+    u.active = body.active
+    if (!u.active) {
+      u.sessionVersion = (u.sessionVersion ?? 0) + 1
+      reassignOpenTasks(new Set(communes.keys()), u.id)
+    }
+    audit(actor.id, 'UPDATE', 'USER', String(u.id), null, 'ALLOWED')
+    return ok(communeUserDetail(u), 'USER_UPDATED', 'User updated')
+  }
+  r = m(/^\/users\/(\d+)\/password$/)
+  if (r && method === 'PUT') {
+    const u = db.users.find((user) => user.id === Number(r![1]))
+    if (!u) throw new MockError('USER_NOT_FOUND')
+    if (!canManage(actor.role, u.role)) throw new MockError('ROLE_NOT_ALLOWED')
+    const password = String(body?.password ?? '')
+    if (password.length < 8 || password.length > 72) throw invalid('password', 'size must be between 8 and 72')
+    u.password = password
+    u.sessionVersion = (u.sessionVersion ?? 0) + 1
+    audit(actor.id, 'UPDATE', 'USER', String(u.id), null, 'ALLOWED')
+    return ok(userResponse(u), 'PASSWORD_RESET', 'Password reset; the user must log in again')
+  }
+  r = m(/^\/users\/(\d+)\/communes(?:\/(\d{6}))?$/)
+  if (r && (method === 'PUT' || method === 'POST' || method === 'DELETE')) {
+    const u = targetOfficer(actor, Number(r[1]))
+    const current = scopeOf(u.id).communeCodes
+    const codes = method === 'DELETE' ? [r[2]] : body?.communeCodes
+    if (!Array.isArray(codes)) throw invalid('communeCodes', 'must be an array')
+    if (codes.some((code) => !communes.has(code))) throw new MockError('COMMUNE_NOT_FOUND')
+    const requested = new Set<string>(codes)
+    const removed = method === 'DELETE' ? requested : new Set([...current].filter((code) => method === 'PUT' && !requested.has(code)))
+    db.officerVillages = db.officerVillages.filter((assignment) =>
+      assignment.officerId !== u.id || !removed.has(villages.get(assignment.villageId)!.communeCode))
+    if (method !== 'DELETE') {
+      for (const village of villages.values()) {
+        if (requested.has(village.communeCode)) assignVillage(actor.id, u.id, village.id)
+      }
+      reassignOpenTasks(requested, null)
+    }
+    reassignOpenTasks(removed, u.id)
+    const result = method === 'DELETE' ? ['COMMUNE_REVOKED', 'Commune revoked']
+      : method === 'PUT' ? ['COMMUNES_REPLACED', 'Communes replaced'] : ['COMMUNES_ASSIGNED', 'Communes assigned']
+    return ok(communeUserDetail(u), ...result)
+  }
+  if (method === 'GET' && path === '/commune-assignments') {
+    const districtCode = query['filter[districtCode]']
+    const provinceCode = query['filter[provinceCode]']
+    return ok([...communes.values()]
+      .filter((commune) => (!districtCode || commune.districtCode === districtCode) &&
+        (!provinceCode || districts.get(commune.districtCode)?.provinceCode === provinceCode))
+      .sort(byName)
+      .map((commune) => {
+        const tasks = db.referrals.filter((task) => task.communeCode === commune.code && !isClosed(task.status))
+        const officers = db.users.filter((user) => user.active && scopeOf(user.id).communeCodes.has(commune.code))
+          .map((user) => ({ ...officerSummary(user.id)!, openTasks: tasks.filter((task) => task.officerId === user.id).length }))
+        return { commune: area(commune), officers, openTasks: tasks.length }
+      }))
   }
   r = m(/^\/admin\/users\/(\d+)$/)
   if (method === 'GET' && r) {
@@ -1125,6 +1279,43 @@ function route(method: string, path: string, query: Query, body: Body, token: st
   }
 
   // ---- jobs ----
+  if (method === 'GET' && path === '/dashboard') return ok(oversightDashboard())
+  if (method === 'GET' && path === '/exchange-logs') {
+    const filters = ['direction', 'ministry', 'outcome', 'transactionId', 'recordReference'] as const
+    const { exchanges } = oversightData()
+    return oversightPage(exchanges.filter((row) => filters.every((field) => !query['filter[' + field + ']'] || row[field] === query['filter[' + field + ']'])), query)
+  }
+  if (method === 'GET' && path === '/submissions') {
+    const { submissions } = oversightData()
+    const status = query['filter[status]']
+    const ministry = query['filter[ministry]']
+    const taskId = query['filter[taskId]']
+    const rows = submissions.filter((row) => (!status || row.summary.status === status) &&
+      (!ministry || row.summary.ministry === ministry) && (!taskId || row.taskId === Number(taskId)))
+      .map(({ summary }) => summary)
+    rows.sort((left, right) => query.sort === '-sentAt' ? (right.sentAt ?? '').localeCompare(left.sentAt ?? '') : right.id - left.id)
+    return oversightPage(rows, query)
+  }
+  r = m(/^\/submissions\/(\d+)\/resend$/)
+  if (method === 'POST' && r) {
+    const { submissions } = oversightData()
+    const submission = submissions.find(({ summary }) => summary.id === Number(r![1]))?.summary
+    if (!submission) throw new MockError('SUBMISSION_NOT_FOUND')
+    if (submission.status !== 'FAILED') throw new MockError('SUBMISSION_NOT_FAILED')
+    submission.status = 'PENDING'
+    submission.lastError = null
+    addJob(db, 'SEND_SUBMISSION', submission.id, 'QUEUED')
+    return ok(submission, 'SUBMISSION_QUEUED', 'Submission queued to be sent again')
+  }
+  if (method === 'GET' && path === '/jobs') {
+    oversightData()
+    const status = query['filter[status]']
+    const type = query['filter[type]']
+    const sort = query.sort === '-completedAt' ? 'completedAt' : 'createdAt'
+    const rows = db.jobs.filter((job) => OVERSIGHT_JOB_TYPES.some((jobType) => jobType === job.type) && (!status || job.status === status) && (!type || job.type === type))
+    rows.sort((left, right) => (right[sort] ?? '').localeCompare(left[sort] ?? '') || right.id - left.id)
+    return oversightPage(rows, query)
+  }
   if (method === 'GET' && path === '/admin/jobs') {
     const status = (query.status ?? 'FAILED') as JobStatus
     const limit = Number(query.limit ?? 50)
@@ -1136,8 +1327,9 @@ function route(method: string, path: string, query: Query, body: Body, token: st
         .slice(0, limit),
     )
   }
-  r = m(/^\/admin\/jobs\/(\d+)\/retry$/)
+  r = m(/^\/(?:admin\/)?jobs\/(\d+)\/retry$/)
   if (method === 'POST' && r) {
+    if (path.startsWith('/jobs/')) oversightData()
     const job = db.jobs.find((j) => j.id === Number(r![1]))
     if (!job) throw new MockError('JOB_NOT_FOUND')
     if (job.status !== 'FAILED') throw new MockError('JOB_NOT_FAILED')

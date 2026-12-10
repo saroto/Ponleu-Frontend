@@ -12,13 +12,14 @@ import { Label } from '@/components/ui/label'
 import { useI18n } from '@/i18n'
 import { errorMessage, MOCK_API } from '@/lib/api'
 import { useAuth } from '@/hook/auth'
+import { HOME_PATH, homePath } from '@/lib/access'
 import { safeRedirect } from '@/lib/navigation'
 
 // Only exists in mock builds; elsewhere `ponleu-mock` is a stub that renders nothing.
 const MockAccounts = lazy(() => import('ponleu-mock').then((m) => ({ default: m.MockAccounts })))
 
 export function LoginPage() {
-  const { me, login, isLoggingIn } = useAuth()
+  const { me, can, login, isLoggingIn } = useAuth()
   const { t } = useI18n()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -29,11 +30,12 @@ export function LoginPage() {
   const [error, setError] = useState<unknown>(null)
 
   const from = safeRedirect(searchParams.get('from'))
+  const destination = from === HOME_PATH ? homePath(can) : from
 
   // Already signed in (e.g. Back to /login): go where they were heading.
   useEffect(() => {
-    if (me) router.replace(from)
-  }, [me, from, router])
+    if (me) router.replace(destination)
+  }, [me, destination, router])
   if (me) return null
 
   async function onSubmit(e: FormEvent) {
@@ -42,7 +44,6 @@ export function LoginPage() {
     setError(null)
     try {
       await login(username.trim(), password)
-      router.replace(from)
     } catch (err) {
       setError(err)
     }

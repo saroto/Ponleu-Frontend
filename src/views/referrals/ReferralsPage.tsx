@@ -62,7 +62,8 @@ export function ReferralsPage() {
   // Officers may only filter by communes they're assigned to (else 403 LOCATION_OUT_OF_SCOPE).
   const officerCommunes = useMemo(() => {
     const seen = new Map<string, string>()
-    me?.villages.forEach((v) => seen.set(v.commune.code, `${areaBoth(v.commune)} · ${area(v.district)}`))
+    const locations = me?.communes ?? me?.villages ?? []
+    locations.forEach(({ commune, district }) => seen.set(commune.code, `${areaBoth(commune)} · ${area(district)}`))
     return [...seen.entries()]
   }, [me, area, areaBoth])
 

@@ -33,13 +33,14 @@ export function DashboardPage() {
   const latest = useReferrals({ size: 8 })
   const s = stats.data
   const isOfficer = me?.user.role === 'OFFICER'
+  const officerScope = me?.communes ? t.dashboard.officerCommuneScope(me.communes.length) : t.dashboard.officerScope(me?.villages.length ?? 0)
 
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader
         title={t.dashboard.hello(me?.user.fullName ?? '')}
         tabTitle={t.nav.dashboard}
-        description={isOfficer ? t.dashboard.officerScope(me?.villages.length ?? 0) : t.dashboard.allScope}
+        description={isOfficer ? officerScope : t.dashboard.allScope}
         actions={
           <Link
             href={paths.referrals()}
@@ -51,9 +52,9 @@ export function DashboardPage() {
         }
       />
 
-      {isOfficer && me?.villages.length === 0 && (
+      {isOfficer && (me?.communes ?? me?.villages)?.length === 0 && (
         <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-          {t.dashboard.noVillages}
+          {me?.communes ? t.dashboard.noCommunes : t.dashboard.noVillages}
         </div>
       )}
 

@@ -2,8 +2,9 @@
 
 export const JOB_STATUSES = ['FAILED', 'QUEUED', 'RUNNING', 'SUCCEEDED'] as const
 export type JobStatus = (typeof JOB_STATUSES)[number]
-export type JobType = 'SYNC_SOURCE' | 'VERIFY_EVENT' | 'EVALUATE_EVENT' | 'RECONCILE_REFERRAL' | 'DELIVER_NOTIFICATION'
-export type JobTarget = 'CHECKPOINT' | 'EVENT' | 'REFERRAL' | 'NOTIFICATION'
+export const OVERSIGHT_JOB_TYPES = ['MATCH_RETURNEE', 'SEND_SUBMISSION'] as const
+export type JobType = (typeof OVERSIGHT_JOB_TYPES)[number] | 'SYNC_SOURCE' | 'VERIFY_EVENT' | 'EVALUATE_EVENT' | 'RECONCILE_REFERRAL' | 'DELIVER_NOTIFICATION'
+export type JobTarget = 'RETURNEE' | 'SUBMISSION' | 'CHECKPOINT' | 'EVENT' | 'REFERRAL' | 'NOTIFICATION'
 
 export interface JobView {
   id: number

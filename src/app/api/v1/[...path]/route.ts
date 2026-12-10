@@ -8,10 +8,13 @@ type Context = { params: Promise<{ path: string[] }> }
 function backendUrl(path: string[], search: string) {
   const backend =
     process.env.API_URL?.trim() ||
+    process.env.NEXT_API_URL?.trim() ||
     process.env.NEXT_PUBLIC_API_URL?.trim() ||
-    process.env.API_TARGET?.trim() ||
-    'https://api.somatech.site'
+    process.env.API_TARGET?.trim()
+
+  if (!backend || !URL.canParse(backend)) return null
   const url = new URL(backend)
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
   const base = url.pathname.replace(/\/+$/, '')
   const apiBase = base.endsWith('/api/v1') ? base : `${base}/api/v1`
   url.pathname = `${apiBase}/${path.map((part) => encodeURIComponent(part)).join('/')}`
@@ -87,7 +90,13 @@ async function handle(request: NextRequest, { params }: Context) {
       options.duplex = 'half'
     }
 
-    const upstream = await fetch(backendUrl(path, request.nextUrl.search), options)
+    const url = backendUrl(path, request.nextUrl.search)
+    if (!url) {
+      const response = apiError(502, 'HTTP_502', 'Backend URL is missing or invalid. Set API_URL to an absolute HTTP or HTTPS URL.')
+      if (logout) clearAuthCookies(response)
+      return response
+    }
+    const upstream = await fetch(url, options)
 
     if ((login || refresh) && upstream.ok) {
       const envelope: ApiEnvelope<TokenResponse> = await upstream.json()

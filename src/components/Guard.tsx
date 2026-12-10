@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { DocumentTitle, EmptyState } from '@/components/common'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
-import { canOpenRoute, paths, type RouteKey } from '@/lib/access'
+import { canOpenRoute, homePath, HOME_PATH, paths, type RouteKey } from '@/lib/access'
 import { useAuth } from '@/hook/auth'
 
 /**
@@ -16,7 +16,7 @@ import { useAuth } from '@/hook/auth'
  * segment for instant navigation); each page's <Guard> hides content until the session is known.
  */
 export function AuthRedirect() {
-  const { me, loading } = useAuth()
+  const { me, loading, can } = useAuth()
   const router = useRouter()
   const pathname = usePathname()
   const search = useSearchParams().toString()
@@ -26,7 +26,8 @@ export function AuthRedirect() {
       const from = pathname + (search ? `?${search}` : '')
       router.replace(paths.login(from))
     }
-  }, [loading, me, pathname, search, router])
+    if (me && pathname === HOME_PATH && homePath(can) !== HOME_PATH) router.replace(homePath(can))
+  }, [loading, me, can, pathname, search, router])
 
   return null
 }
