@@ -48,7 +48,7 @@ How the app is put together (request flow, auth, RBAC, data layer, how to add a 
 - **Cache Components is on** (`next.config.ts`). Anything reading `useSearchParams` / `useParams` / `usePathname` must sit
   under a `<Suspense>`, and layouts must always render `{children}`, or `next dev` reports instant-navigation errors.
 - **Backend proxy.** Set `API_URL` in `.env.local` or the server environment, for example `API_URL=https://api.example.com/api/v1`.
-  The `/api/v1/*` route also accepts `NEXT_PUBLIC_API_URL` or `API_TARGET` as fallbacks.
+  The `/api/v1/*` route also accepts `NEXT_API_URL`, `NEXT_PUBLIC_API_URL`, or `API_TARGET` as fallbacks.
 - **Mock mode.** `NEXT_PUBLIC_MOCK=true` (set by `pnpm dev:mock`) makes `src/lib/api.ts` call the in-browser mock, and
   `turbopack.resolveAlias` points `ponleu-mock` at `src/mock/index.ts`. Without it, `ponleu-mock` is `src/mock/disabled.ts`,
   so production bundles contain no mock code, demo passwords or seed data.

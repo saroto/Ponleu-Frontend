@@ -11,6 +11,13 @@ export type Permission =
   | 'USER_VIEW'
   | 'USER_MANAGE'
   | 'VILLAGE_ASSIGN'
+  | 'COMMUNE_ASSIGN'
+  | 'TASK_VIEW_ALL'
+  | 'TASK_VIEW'
+  | 'TASK_WORK'
+  | 'TASK_ASSIGN'
+  | 'DASHBOARD_VIEW'
+  | 'EXCHANGE_LOG_VIEW'
   | 'SOURCE_VIEW'
   | 'SOURCE_SYNC'
   | 'JOB_VIEW'
@@ -81,11 +88,18 @@ export type LoginPermission =
   | 'JOB_VIEW'
   | 'JOB_RETRY'
 
+export interface UserDetail {
+  user: UserResponse
+  permissions: LoginPermission[]
+  communes: CommuneLocation[]
+}
+
+export interface SessionProfile extends Omit<UserDetailResponse, 'permissions'> {
+  permissions: (Permission | LoginPermission)[]
+  communes?: CommuneLocation[]
+}
+
 export interface LoginResponse extends TokenResponse {
   token_type: 'Bearer'
-  profile: {
-    user: UserResponse
-    permissions: LoginPermission[]
-    communes: CommuneLocation[]
-  }
+  profile: UserDetail
 }

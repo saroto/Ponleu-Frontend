@@ -119,7 +119,7 @@ function buildParams(query?: Query) {
   return params
 }
 
-async function send<T>(method: string, path: string, body?: unknown, auth = true, query?: Query): Promise<T> {
+async function sendEnvelope<T>(method: string, path: string, body?: unknown, auth = true, query?: Query): Promise<ApiEnvelope<T> | null> {
   const multipart = body instanceof FormData
   const params = buildParams(query)
   let status: number
@@ -157,7 +157,11 @@ async function send<T>(method: string, path: string, body?: unknown, auth = true
       envelope?.errors ?? [],
     )
   }
-  return envelope?.data as T
+  return envelope
+}
+
+async function send<T>(method: string, path: string, body?: unknown, auth = true, query?: Query): Promise<T> {
+  return (await sendEnvelope<T>(method, path, body, auth, query))?.data as T
 }
 
 /** Authenticated request: on 401 it refreshes once and retries. */
@@ -199,6 +203,7 @@ async function fetchBlob(path: string): Promise<Blob> {
 
 export const api = {
   get: <T>(path: string, query?: Query) => request<T>('GET', path, { query }),
+  getEnvelope: <T>(path: string, query?: Query) => withSession(() => sendEnvelope<T>('GET', path, undefined, true, query)),
   post: <T>(path: string, body?: unknown, query?: Query) => request<T>('POST', path, { body, query }),
   put: <T>(path: string, body?: unknown, query?: Query) => request<T>('PUT', path, { body, query }),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body }),

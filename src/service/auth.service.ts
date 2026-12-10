@@ -1,5 +1,5 @@
 import { api, endSession, MOCK_API, tokens } from '@/lib/api'
-import type { AuthLoginRequest, LoginResponse, UserDetailResponse } from '@/types/auth'
+import type { AuthLoginRequest, LoginResponse, SessionProfile, UserDetail, UserDetailResponse } from '@/types/auth'
 
 export const authService = {
   async login(payload: AuthLoginRequest) {
@@ -11,8 +11,9 @@ export const authService = {
     }
   },
 
-  getProfile() {
-    return api.get<UserDetailResponse>('/auth/me')
+  async getProfile(): Promise<SessionProfile> {
+    const profile = await api.get<UserDetailResponse | UserDetail>('/auth/me')
+    return 'villages' in profile ? profile : { ...profile, villages: [] }
   },
 
   logout: endSession,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { Camera, ImageOff, ImagePlus, Loader2, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/hook/auth'
+import { useObjectUrl } from '@/hook/object-url'
 import { useI18n } from '@/i18n'
 import { formatBytes, prepareImage } from '@/lib/images'
 import { useDeleteEvidence, useEvidenceBlob, useUploadEvidence } from '@/lib/queries'
@@ -16,24 +17,6 @@ import { canEditEvidence, EVIDENCE } from '@/lib/workflow'
 
 /** Photos per pick; the per-referral cap still applies. */
 const MAX_PER_BATCH = 10
-
-/** Object URL for a blob, revoked when the blob changes or the component unmounts. */
-function useObjectUrl(blob?: Blob) {
-  const [url, setUrl] = useState<string>()
-  useEffect(() => {
-    if (!blob) return
-    const next = URL.createObjectURL(blob)
-    // An object URL is an external resource that must be revoked, so it belongs in an effect:
-    // creating it in useMemo breaks under StrictMode, which revokes it and then reuses it.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setUrl(next)
-    return () => {
-      URL.revokeObjectURL(next)
-      setUrl(undefined)
-    }
-  }, [blob])
-  return url
-}
 
 // ---- gallery on the referral detail page -------------------------------------------
 

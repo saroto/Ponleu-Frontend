@@ -4,10 +4,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo } from 'reac
 import { CancelledError, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { refreshSession, tokens } from '@/lib/api'
 import { authService } from '@/service/auth.service'
-import type { AuthLoginRequest, Permission, UserDetailResponse } from '@/types/auth'
+import type { AuthLoginRequest, Permission, SessionProfile } from '@/types/auth'
 
 interface AuthContextValue {
-  me: UserDetailResponse | null
+  me: SessionProfile | null
   loading: boolean
   isLoggingIn: boolean
   can: (permission: Permission) => boolean

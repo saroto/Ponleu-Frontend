@@ -1,6 +1,6 @@
 'use client'
 
-import { ClipboardList, Users, Database, ListRestart, LayoutDashboard, Map, ShieldCheck } from 'lucide-react'
+import { ArrowLeftRight, ClipboardCheck, ClipboardList, Users, Database, ListRestart, LayoutDashboard, Map, Send, ShieldCheck } from 'lucide-react'
 import { Fragment, Suspense, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
@@ -11,7 +11,7 @@ import { BrandMark } from '@/components/BrandMark'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
-import { canOpenRoute, HOME_PATH, ROUTE_KEYS, ROUTES, type RouteKey } from '@/lib/access'
+import { canOpenRoute, homePath, ROUTE_KEYS, ROUTES, type RouteKey } from '@/lib/access'
 import { useAuth } from '@/hook/auth'
 import { cn } from '@/lib/utils'
 
@@ -19,9 +19,13 @@ import { cn } from '@/lib/utils'
 const ICONS: Record<RouteKey, typeof Users> = {
   dashboard: LayoutDashboard,
   referrals: ClipboardList,
+  myTasks: ClipboardCheck,
   geography: Map,
+  tasks: ClipboardCheck,
   users: Users,
   sources: Database,
+  submissions: Send,
+  exchangeLogs: ArrowLeftRight,
   jobs: ListRestart,
   audit: ShieldCheck,
 }
@@ -36,7 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-svh flex-col bg-muted/30">
       {/* Navbar: brand on the left; theme, language and the signed-in user on the right. */}
       <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/75 md:px-5">
-        <Link href={HOME_PATH} className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <Link href={homePath(can)} className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <BrandMark size={36} priority />
           <div className="min-w-0 leading-tight">
             <div className="font-semibold">Ponleu</div>

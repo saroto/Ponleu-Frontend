@@ -356,6 +356,7 @@ API_URL=https://api.example.com/api/v1 pnpm start
 | Variable | When | Purpose |
 |---|---|---|
 | `API_URL` | server runtime | Backend base URL for the `/api/v1` proxy |
+| `NEXT_API_URL` | server runtime | Compatibility fallback for `API_URL` |
 | `NEXT_PUBLIC_API_URL` | build time | Compatibility fallback for `API_URL` |
 | `API_TARGET` | server runtime | Backend origin used with `/api/v1` when the URL variables are unset |
 | `NEXT_PUBLIC_MOCK` | build time | `true` only for demos; never in production |
