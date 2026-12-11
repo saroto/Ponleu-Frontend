@@ -8,6 +8,8 @@ import { visitKm } from './visit'
  */
 export const km: Dictionary = {
   common: {
+    required: 'ត្រូវតែបំពេញ',
+    requiredNote: 'ប្រអប់ដែលមានសញ្ញា * ត្រូវតែបំពេញ។',
     cancel: 'បោះបង់',
     save: 'រក្សាទុក',
     saving: 'កំពុងរក្សាទុក…',
@@ -49,6 +51,11 @@ export const km: Dictionary = {
     jobs: 'ការងារប្រព័ន្ធ',
     audit: 'កំណត់ហេតុសវនកម្ម',
     adminSection: 'រដ្ឋបាល',
+    openMenu: 'បើកម៉ឺនុយ',
+    closeMenu: 'បិទម៉ឺនុយ',
+    menu: 'ម៉ឺនុយ',
+    collapseSidebar: 'បង្រួមរបារចំហៀង',
+    expandSidebar: 'ពង្រីករបារចំហៀង',
     logOut: 'ចាកចេញ',
   },
 
@@ -107,6 +114,17 @@ export const km: Dictionary = {
     noMatches: 'គ្មានទីតាំងត្រូវនឹងការស្វែងរករបស់អ្នកទេ។',
     loading: 'កំពុងផ្ទុកទីតាំង…',
     retry: 'ព្យាយាមម្តងទៀត',
+    officers: (n) => `មន្ត្រី ${n} នាក់`,
+    openTasks: (n) => `កិច្ចការបើកចំហ ${n}`,
+    noOfficer: 'គ្មានមន្ត្រី',
+    selectCommune: 'ជ្រើសរើសឃុំ ឬសង្កាត់ ដើម្បីមើលមន្ត្រី និងកិច្ចការដែលពួកគេកំពុងធ្វើ។',
+    staffTitle: (commune) => `មន្ត្រីនៅ ${commune}`,
+    staffDescription: 'អ្នកទទួលបន្ទុកឃុំ ឬសង្កាត់នេះ និងកិច្ចការបើកចំហដែលម្នាក់ៗកំពុងធ្វើ។',
+    noOfficers: 'មិនទាន់មានមន្ត្រីចាត់តាំងនៅឃុំ ឬសង្កាត់នេះទេ។ សូមចាត់តាំងពីទំព័រអ្នកប្រើប្រាស់។',
+    noOfficerTasks: 'គ្មានកិច្ចការបើកចំហនៅឃុំ ឬសង្កាត់នេះទេ។',
+    unassignedTasks: 'កំពុងរង់ចាំមន្ត្រី',
+    moreTasks: (n) => `${n} ទៀតនៅទំព័រកិច្ចការ`,
+    viewAllTasks: 'បើកក្នុងទំព័រកិច្ចការ',
   },
 
   dashboard: {
@@ -211,12 +229,11 @@ export const km: Dictionary = {
 
   progress: {
     label: 'វឌ្ឍនភាព',
-    steps: { review: 'ពិនិត្យ', approved: 'បានអនុម័ត', assessment: 'វាយតម្លៃ', resolved: 'បានដោះស្រាយ', rejected: 'បានបដិសេធ' },
+    steps: { review: 'ពិនិត្យ', assessment: 'វាយតម្លៃ', resolved: 'បានដោះស្រាយ', rejected: 'បានបដិសេធ' },
     nextStep: 'ជំហានបន្ទាប់',
     resumeAssessment: 'បន្តការវាយតម្លៃ',
     hint: {
-      PENDING_REVIEW: 'ពិនិត្យមូលហេតុដែលគ្រួសារនេះត្រូវបានបញ្ជូន។ អនុម័តដើម្បីចាប់ផ្តើមការងារ ឬបដិសេធប្រសិនបើមិនពាក់ព័ន្ធ។',
-      APPROVED: 'ចុះសួរសុខទុក្ខគ្រួសារ រួចចាប់ផ្តើមការវាយតម្លៃ។',
+      PENDING_REVIEW: 'ពិនិត្យមូលហេតុដែលគ្រួសារនេះត្រូវបានបញ្ជូន រួចចាប់ផ្តើមការវាយតម្លៃ។ បដិសេធប្រសិនបើមិនពាក់ព័ន្ធ។',
       IN_ASSESSMENT: 'បញ្ចប់ការវាយតម្លៃ ហើយដោះស្រាយដោយភ្ជាប់រូបថតពីការចុះមូលដ្ឋាន ឬកំណត់អ្វីដែលនៅខ្វះ។',
       VERIFICATION_REQUIRED: 'ផ្ទៀងផ្ទាត់ព័ត៌មានជាមួយអាជ្ញាធរពាក់ព័ន្ធ រួចបន្តការវាយតម្លៃ។',
       FOLLOW_UP_REQUIRED: 'តាមដានជាមួយគ្រួសារ រួចបន្តការវាយតម្លៃ ឬដោះស្រាយ។',
@@ -229,7 +246,6 @@ export const km: Dictionary = {
 
   moveAction: {
     PENDING_REVIEW: 'ត្រឡប់ទៅពិនិត្យ',
-    APPROVED: 'អនុម័ត',
     IN_ASSESSMENT: 'ចាប់ផ្តើមវាយតម្លៃ',
     VERIFICATION_REQUIRED: 'ត្រូវការផ្ទៀងផ្ទាត់',
     FOLLOW_UP_REQUIRED: 'ត្រូវការតាមដាន',
@@ -299,6 +315,7 @@ export const km: Dictionary = {
     fullName: 'ឈ្មោះពេញ',
     username: 'ឈ្មោះអ្នកប្រើ',
     usernameHint: '៣–៦៤ តួអក្សរ៖ អក្សរឡាតាំងតូច លេខ . _ -',
+    passwordHint: '៨–៧២ តួអក្សរ។',
     password: 'ពាក្យសម្ងាត់',
     role: 'តួនាទី',
     creating: 'កំពុងបង្កើត…',
@@ -369,6 +386,7 @@ export const km: Dictionary = {
     desc: 'ការងារផ្ទៃខាងក្រោយ៖ ធ្វើសមកាលកម្ម ផ្ទៀងផ្ទាត់ព្រឹត្តិការណ៍ វាយតម្លៃច្បាប់។ ធ្វើបច្ចុប្បន្នភាពរៀងរាល់ ៥ វិនាទី។',
     none: (status) => `គ្មានការងារក្នុង «${status}» ទេ។`,
     col: {
+      job: 'ការងារ',
       type: 'ប្រភេទ',
       target: 'គោលដៅ',
       attempts: 'ចំនួនព្យាយាម',
@@ -378,6 +396,7 @@ export const km: Dictionary = {
       nextRun: 'ដំណើរការបន្ទាប់',
     },
     retry: 'សាកម្តងទៀត',
+    attemptsUsed: (used, max) => `បានព្យាយាម ${used} ក្នុងចំណោម ${max} ដង`,
   },
 
   visit: visitKm,
@@ -582,7 +601,6 @@ export const km: Dictionary = {
 
   status: {
     PENDING_REVIEW: 'រង់ចាំពិនិត្យ',
-    APPROVED: 'បានអនុម័ត',
     IN_ASSESSMENT: 'កំពុងវាយតម្លៃ',
     VERIFICATION_REQUIRED: 'ត្រូវការផ្ទៀងផ្ទាត់',
     FOLLOW_UP_REQUIRED: 'ត្រូវការតាមដាន',

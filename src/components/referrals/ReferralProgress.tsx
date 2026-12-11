@@ -12,15 +12,14 @@ import { cn } from '@/lib/utils'
 import { isClosed, TRANSITIONS } from '@/lib/workflow'
 
 /** The happy path, as the stepper shows it. Side statuses sit on the step they pause. */
-const STEPS = ['review', 'approved', 'assessment', 'resolved'] as const
+const STEPS = ['review', 'assessment', 'resolved'] as const
 const STEP_OF: Record<ReferralStatus, number> = {
   PENDING_REVIEW: 0,
-  APPROVED: 1,
-  IN_ASSESSMENT: 2,
-  VERIFICATION_REQUIRED: 2,
-  FOLLOW_UP_REQUIRED: 2,
-  RESOLVED: 3,
-  REJECTED: 3,
+  IN_ASSESSMENT: 1,
+  VERIFICATION_REQUIRED: 1,
+  FOLLOW_UP_REQUIRED: 1,
+  RESOLVED: 2,
+  REJECTED: 2,
 }
 const ON_HOLD: ReadonlySet<ReferralStatus> = new Set(['VERIFICATION_REQUIRED', 'FOLLOW_UP_REQUIRED'])
 
@@ -42,7 +41,7 @@ export function ReferralProgress({ referral }: { referral: ReferralDetail }) {
   return (
     <Card>
       <CardContent className="space-y-5">
-        <ol aria-label={t.progress.label} className="flex items-start">
+        <ol aria-label={t.progress.label} className="flex items-center">
           {STEPS.map((step, i) => {
             const last = i === STEPS.length - 1
             const done = i < current || (status === 'RESOLVED' && last)
@@ -50,50 +49,44 @@ export function ReferralProgress({ referral }: { referral: ReferralDetail }) {
             const failed = rejected && last
             const paused = isCurrent && ON_HOLD.has(status)
             return (
-              <li
-                key={step}
-                aria-current={isCurrent ? 'step' : undefined}
-                className={cn('relative flex flex-1 flex-col items-center gap-1.5 text-center', !last && 'pr-2')}
-              >
-                {/* Connector to the next step */}
-                {!last && (
+              <li key={step} aria-current={isCurrent ? 'step' : undefined} className={cn('flex items-center', !last && 'min-w-0 flex-1')}>
+                <div className="flex shrink-0 items-center gap-2">
                   <span
-                    aria-hidden
                     className={cn(
-                      'absolute top-3.5 left-[calc(50%+1rem)] h-0.5 w-[calc(100%-2rem)]',
-                      i < current && !rejected ? 'bg-primary' : 'bg-border',
+                      'grid size-7 shrink-0 place-items-center rounded-full border-2 text-xs font-semibold transition-colors',
+                      done && 'border-primary bg-primary text-primary-foreground',
+                      isCurrent && !paused && 'border-primary bg-background text-primary ring-4 ring-primary/15',
+                      paused && 'border-amber-500 bg-amber-50 text-amber-700 ring-4 ring-amber-500/15 dark:bg-amber-950 dark:text-amber-300',
+                      failed && 'border-destructive bg-destructive text-white',
+                      !done && !isCurrent && !failed && 'border-border bg-background text-muted-foreground',
                     )}
-                  />
+                  >
+                    {failed ? <X className="size-3.5" /> : done ? <Check className="size-3.5" /> : paused ? <PauseCircle className="size-3.5" /> : i + 1}
+                  </span>
+                  {/* Narrow screens label only the step that matters now; the rest are numbered circles. */}
+                  <span className={cn('min-w-0 flex-col leading-tight', isCurrent || failed ? 'flex' : 'hidden sm:flex')}>
+                    <span
+                      className={cn(
+                        'whitespace-nowrap text-sm',
+                        isCurrent || done || failed ? 'font-medium text-foreground' : 'text-muted-foreground',
+                        failed && 'text-destructive',
+                      )}
+                    >
+                      {failed ? t.progress.steps.rejected : t.progress.steps[step]}
+                    </span>
+                    {paused && <span className="whitespace-nowrap text-xs text-amber-700 dark:text-amber-300">{t.status[status]}</span>}
+                  </span>
+                </div>
+                {!last && (
+                  <span aria-hidden className={cn('mx-3 h-0.5 min-w-4 flex-1 rounded-full', i < current && !rejected ? 'bg-primary' : 'bg-border')} />
                 )}
-                <span
-                  className={cn(
-                    'grid size-7 place-items-center rounded-full border-2 text-xs font-semibold',
-                    done && 'border-primary bg-primary text-primary-foreground',
-                    isCurrent && !paused && 'border-primary bg-background text-primary ring-4 ring-primary/15',
-                    paused && 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-                    failed && 'border-destructive bg-destructive text-white',
-                    !done && !isCurrent && !failed && 'border-border bg-background text-muted-foreground',
-                  )}
-                >
-                  {failed ? <X className="size-3.5" /> : done ? <Check className="size-3.5" /> : paused ? <PauseCircle className="size-3.5" /> : i + 1}
-                </span>
-                <span
-                  className={cn(
-                    'text-xs leading-tight',
-                    isCurrent || done || failed ? 'font-medium text-foreground' : 'text-muted-foreground',
-                    failed && 'text-destructive',
-                  )}
-                >
-                  {failed ? t.progress.steps.rejected : t.progress.steps[step]}
-                </span>
-                {paused && <span className="text-[0.7rem] leading-tight text-amber-700 dark:text-amber-300">{t.status[status]}</span>}
               </li>
             )
           })}
         </ol>
 
-        <div className="flex flex-col gap-3 rounded-md bg-muted/50 p-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-sm">
+        <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 text-sm">
             {closed ? (
               <p className="text-muted-foreground">
                 {t.progress.closed(
@@ -103,13 +96,13 @@ export function ReferralProgress({ referral }: { referral: ReferralDetail }) {
               </p>
             ) : (
               <>
-                <div className="text-xs font-medium text-muted-foreground">{t.progress.nextStep}</div>
-                <p>{t.progress.hint[status]}</p>
+                <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t.progress.nextStep}</div>
+                <p className="mt-1">{t.progress.hint[status]}</p>
               </>
             )}
           </div>
           {moves.length > 0 && (
-            <div className="flex shrink-0 flex-wrap gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
               {moves.map((move, i) => (
                 <Button
                   key={move}

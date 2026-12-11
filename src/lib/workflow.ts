@@ -4,18 +4,19 @@ import type { ReferralStatus, ResolutionReason } from '@/types/referrals'
  * Referral state machine. The mock server enforces it and the detail page
  * offers only these moves. Proposed for the backend in docs/backend-contract.md.
  *
- *   PENDING_REVIEW ──> APPROVED ──> IN_ASSESSMENT ──> RESOLVED
- *        │                │   ╲          │  ▲  ╲
- *        │                │    ╲         ▼  │   ╲─> FOLLOW_UP_REQUIRED ─> IN_ASSESSMENT | RESOLVED
- *        │                │     ╲─> VERIFICATION_REQUIRED ─> IN_ASSESSMENT | RESOLVED | REJECTED
- *        └────────────────┴──> REJECTED
+ *   PENDING_REVIEW ──> IN_ASSESSMENT ──> RESOLVED
+ *        │   ╲              │  ▲  ╲
+ *        │    ╲             ▼  │   ╲─> FOLLOW_UP_REQUIRED ─> IN_ASSESSMENT | RESOLVED
+ *        │     ╲─> VERIFICATION_REQUIRED ─> IN_ASSESSMENT | RESOLVED | REJECTED
+ *        └──> REJECTED
+ *
+ * There is no approval step: reviewing a referral means starting its assessment or rejecting it.
  *
  * RESOLVED and REJECTED are final: the DB keeps one open referral per
  * household + type, so reopening could collide with a newer one.
  */
 export const TRANSITIONS: Record<ReferralStatus, ReferralStatus[]> = {
-  PENDING_REVIEW: ['APPROVED', 'REJECTED'],
-  APPROVED: ['IN_ASSESSMENT', 'VERIFICATION_REQUIRED', 'REJECTED'],
+  PENDING_REVIEW: ['IN_ASSESSMENT', 'VERIFICATION_REQUIRED', 'REJECTED'],
   IN_ASSESSMENT: ['RESOLVED', 'FOLLOW_UP_REQUIRED', 'VERIFICATION_REQUIRED'],
   VERIFICATION_REQUIRED: ['IN_ASSESSMENT', 'RESOLVED', 'REJECTED'],
   FOLLOW_UP_REQUIRED: ['IN_ASSESSMENT', 'RESOLVED'],

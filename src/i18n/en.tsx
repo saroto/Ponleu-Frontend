@@ -22,6 +22,8 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
  */
 export const en = {
   common: {
+    required: 'required',
+    requiredNote: 'Fields marked * are required.',
     cancel: 'Cancel',
     save: 'Save',
     saving: 'Saving…',
@@ -64,6 +66,11 @@ export const en = {
     jobs: 'Jobs',
     audit: 'Audit log',
     adminSection: 'Administration',
+    openMenu: 'Open menu',
+    closeMenu: 'Close menu',
+    menu: 'Menu',
+    collapseSidebar: 'Collapse sidebar',
+    expandSidebar: 'Expand sidebar',
     logOut: 'Log out',
   },
 
@@ -124,6 +131,17 @@ export const en = {
     noMatches: 'No locations match your search.',
     loading: 'Loading locations…',
     retry: 'Try again',
+    officers: (n: number) => `${n} ${plural(n, 'officer', 'officers')}`,
+    openTasks: (n: number) => `${n} open ${plural(n, 'task', 'tasks')}`,
+    noOfficer: 'No officer',
+    selectCommune: 'Select a commune to see its officers and what they are working on.',
+    staffTitle: (commune: string) => `Officers in ${commune}`,
+    staffDescription: 'Who covers this commune and the open tasks each of them is working on.',
+    noOfficers: 'No officer is assigned to this commune. Assign one from the Users page.',
+    noOfficerTasks: 'No open tasks in this commune.',
+    unassignedTasks: 'Waiting for an officer',
+    moreTasks: (n: number) => `${n} more on the Tasks page`,
+    viewAllTasks: 'Open in Tasks',
   },
 
   dashboard: {
@@ -229,14 +247,13 @@ export const en = {
   /** The stepper and "what to do next" panel at the top of a referral. */
   progress: {
     label: 'Progress',
-    steps: { review: 'Review', approved: 'Approved', assessment: 'Assessment', resolved: 'Resolved', rejected: 'Rejected' },
+    steps: { review: 'Review', assessment: 'Assessment', resolved: 'Resolved', rejected: 'Rejected' },
     nextStep: 'Next step',
     /** Back to IN_ASSESSMENT from verification or follow-up: the assessment already started. */
     resumeAssessment: 'Continue assessment',
     /** What the officer should do while the referral has this status. */
     hint: {
-      PENDING_REVIEW: "Check why this household was referred. Approve it to start work, or reject it if it doesn't apply.",
-      APPROVED: 'Visit the household, then start the assessment.',
+      PENDING_REVIEW: "Check why this household was referred, then start the assessment. Reject it if it doesn't apply.",
       IN_ASSESSMENT: 'Finish the assessment and resolve it with photos from the visit, or flag what is missing.',
       VERIFICATION_REQUIRED: 'Confirm the details with the responsible authority, then continue the assessment.',
       FOLLOW_UP_REQUIRED: 'Follow up with the household, then continue the assessment or resolve it.',
@@ -250,7 +267,6 @@ export const en = {
   /** Button label for moving a referral *to* a status. */
   moveAction: {
     PENDING_REVIEW: 'Back to review',
-    APPROVED: 'Approve',
     IN_ASSESSMENT: 'Start assessment',
     VERIFICATION_REQUIRED: 'Needs verification',
     FOLLOW_UP_REQUIRED: 'Needs follow-up',
@@ -320,6 +336,7 @@ export const en = {
     fullName: 'Full name',
     username: 'Username',
     usernameHint: '3–64 characters: lowercase letters, digits, . _ -',
+    passwordHint: '8–72 characters.',
     password: 'Password',
     role: 'Role',
     creating: 'Creating…',
@@ -390,6 +407,7 @@ export const en = {
     desc: 'Background work: syncing, verifying events, evaluating rules. Refreshes every 5s.',
     none: (status: string) => `No jobs in "${status}".`,
     col: {
+      job: 'Job',
       type: 'Type',
       target: 'Target',
       attempts: 'Attempts',
@@ -399,6 +417,7 @@ export const en = {
       nextRun: 'Next run',
     },
     retry: 'Retry',
+    attemptsUsed: (used: number, max: number) => `${used} of ${max} attempts used`,
   },
 
   visit: visitEn,
@@ -605,7 +624,6 @@ export const en = {
   // ---- enum labels ----------------------------------------------------------
   status: {
     PENDING_REVIEW: 'Pending review',
-    APPROVED: 'Approved',
     IN_ASSESSMENT: 'In assessment',
     VERIFICATION_REQUIRED: 'Verification required',
     FOLLOW_UP_REQUIRED: 'Follow-up required',

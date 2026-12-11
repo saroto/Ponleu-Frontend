@@ -25,10 +25,10 @@ const initials = (name: string) =>
 
 /** Signed-in user in the navbar: avatar, name and role; the menu holds account details and Log out. */
 export function UserMenu() {
-  const { me, logout } = useAuth()
+  const { shell, logout } = useAuth()
   const { t, label } = useI18n()
-  if (!me) return null
-  const { fullName, username, role } = me.user
+  if (!shell) return null
+  const { fullName, username, role } = shell.user
 
   return (
     <DropdownMenu>

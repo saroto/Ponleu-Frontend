@@ -4,8 +4,9 @@ import Link from 'next/link'
 import { ArrowLeft, MapPin } from 'lucide-react'
 import { useParams, useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
-import { BiName, ErrorState, NativeSelect, PageHeader, PriorityBadge, Textarea } from '@/components/common'
+import { BiName, DocumentTitle, ErrorState, NativeSelect, PriorityBadge, Textarea } from '@/components/common'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { TaskProgress } from '@/components/tasks/TaskProgress'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -54,30 +55,31 @@ function OfficerTask({ id }: { id: string }) {
       </Link>
       {isLoading ? <Skeleton className="h-96" /> : error || !task ? <ErrorState error={error ?? new Error(t.errors.TASK_NOT_FOUND)} /> : (
         <>
-          <PageHeader title={task.taskNumber} description={label(t.tasks.types, task.type)} actions={
-            <>
-              {allows('START') && <Button size="lg" disabled={busy} onClick={() => work.mutate({ action: 'start' })}>{t.visit.start}</Button>}
-              {allows('RESUME') && <Button size="lg" disabled={busy} onClick={() => work.mutate({ action: 'resume' })}>{t.visit.resume}</Button>}
-            </>
-          } />
+          <DocumentTitle title={task.taskNumber} />
+          <div className="mb-6 space-y-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-semibold tracking-tight">{task.taskNumber}</h1>
+              <PriorityBadge priority={task.priority} />
+              <Badge variant="secondary">{label(t.oversight.ticketStatus, task.status)}</Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">{label(t.tasks.types, task.type)}</p>
+          </div>
+          <div className="mb-4">
+            <TaskProgress task={task} hint={ownsTask ? t.visit.progress.hint[task.status as keyof typeof t.visit.progress.hint] : t.visit.notAssigned}>
+              {allows('START') && <Button disabled={busy} onClick={() => work.mutate({ action: 'start' })}>{t.visit.start}</Button>}
+              {allows('RESUME') && <Button disabled={busy} onClick={() => work.mutate({ action: 'resume' })}>{t.visit.resume}</Button>}
+              {allows('HOLD') && <Button variant="secondary" disabled={busy} onClick={() => setDialog('hold')}>{t.visit.hold}</Button>}
+              {allows('HAND_BACK') && <Button variant="outline" disabled={busy} onClick={() => setDialog('hand-back')}>{t.visit.handBack}</Button>}
+              {allows('CLOSE') && <Button variant="outline" className="text-destructive" disabled={busy} onClick={() => setDialog('close')}>{t.visit.close}</Button>}
+            </TaskProgress>
+          </div>
           <div className="space-y-4">
             <VisitSection title={t.tasks.overview}>
-              <div className="flex flex-wrap gap-2">
-                <Badge variant="secondary">{label(t.oversight.ticketStatus, task.status)}</Badge>
-                <PriorityBadge priority={task.priority} />
-                {task.holdReason && <Badge variant="outline">{label(t.visit.holdReasons, task.holdReason)}</Badge>}
-              </div>
               <p className="font-medium"><BiName en={task.representative.fullNameEn} kh={task.representative.fullNameKh} /></p>
               {task.location?.commune && <p className="flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="size-4" aria-hidden="true" />{[task.location.village, task.location.commune, task.location.district, task.location.province].filter(Boolean).map(area).join(', ')}</p>}
               {task.location?.addressText && <p className="text-sm">{task.location.addressText}</p>}
               {task.reason && <p className="text-sm text-muted-foreground">{task.reason}</p>}
               {task.recommendedAction && <p className="text-sm">{task.recommendedAction}</p>}
-              {!ownsTask && <p className="text-sm font-medium text-muted-foreground">{t.visit.notAssigned}</p>}
-              <div className="flex flex-wrap gap-2">
-                {allows('HOLD') && <Button size="lg" variant="outline" disabled={busy} onClick={() => setDialog('hold')}>{t.visit.hold}</Button>}
-                {allows('HAND_BACK') && <Button size="lg" variant="outline" disabled={busy} onClick={() => setDialog('hand-back')}>{t.visit.handBack}</Button>}
-                {allows('CLOSE') && <Button size="lg" variant="outline" disabled={busy} onClick={() => setDialog('close')}>{t.visit.close}</Button>}
-              </div>
             </VisitSection>
             {task.submissions.length > 0 && ownsTask && <TaskSubmissions task={task} canResend={!!allows('RESEND_SUBMISSION')} />}
             {(editable || (ownsTask && !!task.visit?.submittedAt)) && (

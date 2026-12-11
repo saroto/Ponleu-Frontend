@@ -290,11 +290,11 @@ undoes a filter and links can be shared.
 `src/lib/workflow.ts` is the state machine. The mock server enforces it, and it is proposed for the backend.
 
 ```
-PENDING_REVIEW → APPROVED → IN_ASSESSMENT → RESOLVED
-      │             │  ╲          │  ▲  ╲
-      │             │   ╲         ▼  │   → FOLLOW_UP_REQUIRED → IN_ASSESSMENT | RESOLVED
-      │             │    → VERIFICATION_REQUIRED → IN_ASSESSMENT | RESOLVED | REJECTED
-      └─────────────┴──→ REJECTED
+PENDING_REVIEW → IN_ASSESSMENT → RESOLVED
+      │  ╲              │  ▲  ╲
+      │   ╲             ▼  │   → FOLLOW_UP_REQUIRED → IN_ASSESSMENT | RESOLVED
+      │    → VERIFICATION_REQUIRED → IN_ASSESSMENT | RESOLVED | REJECTED
+      └──→ REJECTED
 ```
 
 - RESOLVED and REJECTED are final. Closing needs a reason. Rejecting and the "needs …" moves need remarks.

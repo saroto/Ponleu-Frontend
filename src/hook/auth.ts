@@ -1,14 +1,26 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { CancelledError, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { refreshSession, tokens } from '@/lib/api'
 import { authService } from '@/service/auth.service'
 import type { AuthLoginRequest, Permission, SessionProfile } from '@/types/auth'
 
+/** What the navbar and sidebar need to draw themselves: never used to authorise anything. */
+export interface ShellProfile {
+  user: Pick<SessionProfile['user'], 'fullName' | 'username' | 'role'>
+  permissions: SessionProfile['permissions']
+}
+
 interface AuthContextValue {
   me: SessionProfile | null
   loading: boolean
+  /**
+   * The signed-in profile for the app shell. While the session is being restored after a reload it
+   * is the last profile seen in this tab, so the sidebar and navbar don't blank out; pages still wait
+   * for `me` behind <Guard>, and the backend checks every call.
+   */
+  shell: ShellProfile | null
   isLoggingIn: boolean
   can: (permission: Permission) => boolean
   login: (username: string, password: string) => Promise<void>
@@ -18,6 +30,43 @@ interface AuthContextValue {
 export const AuthContext = createContext<AuthContextValue | null>(null)
 
 const sessionKey = ['auth-session'] as const
+
+// Kept beside the refresh token (sessionStorage, this tab only) and cleared with the session.
+const SHELL_KEY = 'ponleu.shell'
+const shellListeners = new Set<() => void>()
+function readShell() {
+  try {
+    return sessionStorage.getItem(SHELL_KEY)
+  } catch {
+    return null
+  }
+}
+function writeShell(me: SessionProfile | null) {
+  try {
+    if (me) {
+      const { fullName, username, role } = me.user
+      sessionStorage.setItem(SHELL_KEY, JSON.stringify({ user: { fullName, username, role }, permissions: me.permissions }))
+    } else {
+      sessionStorage.removeItem(SHELL_KEY)
+    }
+  } catch {
+    /* storage unavailable: the shell just waits for the session */
+  }
+  shellListeners.forEach((listener) => listener())
+}
+function subscribeShell(listener: () => void) {
+  shellListeners.add(listener)
+  return () => { shellListeners.delete(listener) }
+}
+function parseShell(raw: string | null): ShellProfile | null {
+  if (!raw) return null
+  try {
+    const value = JSON.parse(raw) as ShellProfile
+    return value?.user && Array.isArray(value.permissions) ? value : null
+  } catch {
+    return null
+  }
+}
 const mutationScope = { id: sessionKey[0] }
 
 const sessionQuery = queryOptions({
@@ -38,6 +87,12 @@ const sessionQuery = queryOptions({
 export function useAuthSession(): AuthContextValue {
   const queryClient = useQueryClient()
   const { data: me = null, isPending: loading } = useQuery(sessionQuery)
+  // The server render has no storage: it draws the empty shell, then hydration fills it in.
+  const storedShell = useSyncExternalStore(subscribeShell, readShell, () => null)
+
+  useEffect(() => {
+    if (!loading) writeShell(me)
+  }, [me, loading])
 
   const clearSession = useCallback(() => {
     tokens.clear()
@@ -87,14 +142,20 @@ export function useAuthSession(): AuthContextValue {
     onSettled: clearSession,
   })
 
+  const shell = useMemo<ShellProfile | null>(
+    () => (me ? { user: me.user, permissions: me.permissions } : loading ? parseShell(storedShell) : null),
+    [me, loading, storedShell],
+  )
+
   return useMemo(() => ({
     me,
     loading,
+    shell,
     isLoggingIn,
     can: (permission: Permission) => me?.permissions.includes(permission) ?? false,
     login,
     logout,
-  }), [me, loading, isLoggingIn, login, logout])
+  }), [me, loading, shell, isLoggingIn, login, logout])
 }
 
 export function useAuth() {

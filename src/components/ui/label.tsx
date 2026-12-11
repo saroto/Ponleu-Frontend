@@ -1,7 +1,17 @@
 import * as React from "react"
 import { cn } from "cn"
 
-function Label({ className, ...props }: React.ComponentProps<"label">) {
+/**
+ * `required` adds a red asterisk. Pass `requiredText` (the translated word "required") so screen
+ * readers hear it; the input itself should still carry `required`.
+ */
+function Label({
+  className,
+  children,
+  required,
+  requiredText = "required",
+  ...props
+}: React.ComponentProps<"label"> & { required?: boolean; requiredText?: string }) {
   return (
     <label
       data-slot="label"
@@ -10,7 +20,17 @@ function Label({ className, ...props }: React.ComponentProps<"label">) {
         className
       )}
       {...props}
-    />
+    >
+      {required ? (
+        <span>
+          {children}
+          <span aria-hidden="true" className="ms-0.5 text-destructive">*</span>
+          <span className="sr-only"> ({requiredText})</span>
+        </span>
+      ) : (
+        children
+      )}
+    </label>
   )
 }
 
