@@ -8,7 +8,6 @@ export const humanize = (value?: string | null) =>
 
 export const STATUS_STYLE: Record<ReferralStatus, string> = {
   PENDING_REVIEW: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
-  APPROVED: 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200',
   IN_ASSESSMENT: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200',
   VERIFICATION_REQUIRED: 'bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200',
   FOLLOW_UP_REQUIRED: 'bg-purple-100 text-purple-900 dark:bg-purple-950 dark:text-purple-200',
@@ -26,7 +25,6 @@ export const PRIORITY_STYLE: Record<Priority, string> = {
 /** Status colour as a dot, for tabs and menus. */
 export const STATUS_DOT: Record<ReferralStatus, string> = {
   PENDING_REVIEW: 'bg-amber-500',
-  APPROVED: 'bg-sky-500',
   IN_ASSESSMENT: 'bg-indigo-500',
   VERIFICATION_REQUIRED: 'bg-orange-500',
   FOLLOW_UP_REQUIRED: 'bg-purple-500',

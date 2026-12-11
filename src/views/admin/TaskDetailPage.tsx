@@ -4,7 +4,8 @@ import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
-import { BiName, EmptyState, ErrorState, PageHeader, PriorityBadge } from '@/components/common'
+import { BiName, DocumentTitle, EmptyState, ErrorState, PriorityBadge } from '@/components/common'
+import { TaskProgress } from '@/components/tasks/TaskProgress'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -32,6 +33,11 @@ function TaskProfile({ id, backTo }: { id: string; backTo: string }) {
   const { data, isLoading, error } = useTask(id)
   const [assigning, setAssigning] = useState(false)
   const canAssign = can('TASK_ASSIGN') && data?.status !== 'COMPLETED'
+  const adminHint = (task: TaskDetail) => {
+    const hints = t.visit.progress.adminHint
+    if (!task.assignedOfficer) return hints.UNASSIGNED
+    return task.status === 'COMPLETED' ? null : hints[task.status](task.assignedOfficer.fullName)
+  }
 
   return (
     <>
@@ -42,13 +48,20 @@ function TaskProfile({ id, backTo }: { id: string; backTo: string }) {
         <ErrorState error={error ?? new Error(t.errors.TASK_NOT_FOUND)} />
       ) : (
         <>
-          <PageHeader title={data.taskNumber} description={label(t.tasks.types, data.type)} actions={
-            canAssign && <Button onClick={() => setAssigning(true)}>{data.assignedOfficer ? t.tasks.reassign : t.tasks.assign}</Button>
-          } />
-          <div className="mb-4 flex flex-wrap gap-2">
-            <Badge variant="secondary">{label(t.oversight.ticketStatus, data.status)}</Badge>
-            <PriorityBadge priority={data.priority} />
-            <Badge variant="outline">{t.tasks.masked}</Badge>
+          <DocumentTitle title={data.taskNumber} />
+          <div className="mb-6 space-y-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-semibold tracking-tight">{data.taskNumber}</h1>
+              <PriorityBadge priority={data.priority} />
+              <Badge variant="secondary">{label(t.oversight.ticketStatus, data.status)}</Badge>
+              <Badge variant="outline">{t.tasks.masked}</Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">{label(t.tasks.types, data.type)}</p>
+          </div>
+          <div className="mb-4">
+            <TaskProgress task={data} hint={adminHint(data)}>
+              {canAssign && <Button onClick={() => setAssigning(true)}>{data.assignedOfficer ? t.tasks.reassign : t.tasks.assign}</Button>}
+            </TaskProgress>
           </div>
           <TaskDetails task={data} />
           {canAssign && assigning && <TaskAssignmentDialog task={data} onClose={() => setAssigning(false)} />}

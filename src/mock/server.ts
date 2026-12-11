@@ -586,7 +586,12 @@ let db: Db = load()
 function load(): Db {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw) as Db
+    if (raw) {
+      const stored = JSON.parse(raw) as Db
+      // The APPROVED step was removed: referrals saved in it carry on as assessments.
+      for (const r of stored.referrals) if ((r.status as string) === 'APPROVED') r.status = 'IN_ASSESSMENT'
+      return stored
+    }
   } catch {
     /* fall through to a fresh seed */
   }
@@ -779,7 +784,7 @@ function oversightDashboard(): OversightDashboard {
     householdsReceived: dataset.idpoor_household_statuses.length,
     returneesWithoutTicket: dataset.mlvt_returnees.length - db.events.filter((event) => event.referralId != null).length,
     ticketsByStatus: {
-      PENDING: count('PENDING_REVIEW', 'APPROVED'), IN_PROGRESS: count('IN_ASSESSMENT'),
+      PENDING: count('PENDING_REVIEW'), IN_PROGRESS: count('IN_ASSESSMENT'),
       ON_HOLD: count('VERIFICATION_REQUIRED', 'FOLLOW_UP_REQUIRED'), COMPLETED: count('RESOLVED', 'REJECTED'),
     },
     waitingForAdmin: {

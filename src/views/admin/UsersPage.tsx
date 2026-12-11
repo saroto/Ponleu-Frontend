@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { EmptyState, ErrorState, NativeSelect, PageHeader } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -175,10 +175,11 @@ function CreateUserDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t.users.newUser}</DialogTitle>
+          <DialogDescription>{t.common.requiredNote}</DialogDescription>
         </DialogHeader>
         <form id="create-user" className="space-y-3" onSubmit={onSubmit}>
           <div className="space-y-1.5">
-            <Label htmlFor="fullName">{t.users.fullName}</Label>
+            <Label htmlFor="fullName" required requiredText={t.common.required}>{t.users.fullName}</Label>
             <Input
               id="fullName"
               required
@@ -188,18 +189,20 @@ function CreateUserDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="newUsername">{t.users.username}</Label>
+            <Label htmlFor="newUsername" required requiredText={t.common.required}>{t.users.username}</Label>
             <Input
               id="newUsername"
               required
               pattern="[a-z0-9._\-]{3,64}"
               title={t.users.usernameHint}
+              aria-describedby="newUsername-hint"
               value={form.username}
               onChange={(e) => setForm({ ...form, username: e.target.value })}
             />
+            <p id="newUsername-hint" className="text-xs text-muted-foreground">{t.users.usernameHint}</p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="newPassword">{t.users.password}</Label>
+            <Label htmlFor="newPassword" required requiredText={t.common.required}>{t.users.password}</Label>
             <Input
               id="newPassword"
               type="password"
@@ -207,14 +210,17 @@ function CreateUserDialog({
               required
               minLength={8}
               maxLength={72}
+              aria-describedby="newPassword-hint"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
             />
+            <p id="newPassword-hint" className="text-xs text-muted-foreground">{t.users.passwordHint}</p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="newRole">{t.users.role}</Label>
+            <Label htmlFor="newRole" required requiredText={t.common.required}>{t.users.role}</Label>
             <NativeSelect
               id="newRole"
+              required
               className="w-full"
               value={form.role}
               onChange={(e) => setForm({ ...form, role: e.target.value as Role })}

@@ -63,6 +63,25 @@ export const visitEn = {
     start: 'Task started.', hold: 'Task put on hold.', resume: 'Task resumed.', complete: 'Visit completed. Ministry updates are queued.',
     close: 'Task closed.', 'hand-back': 'Task returned to the admin queue.',
   },
+  progress: {
+    label: 'Progress',
+    nextStep: 'Next step',
+    visited: 'Visited',
+    completed: (when: string, outcome: string | null) => `Completed ${when}${outcome ? ` · ${outcome}` : ''}.`,
+    /** What the assigned officer should do next. */
+    hint: {
+      PENDING: 'Read why this returnee was referred, then start the task when you are ready to visit.',
+      IN_PROGRESS: 'Visit the household, save the assessment with a photo, then complete the visit.',
+      ON_HOLD: 'Resume the task when you can continue the visit.',
+    },
+    /** What an admin viewing the task is waiting for. */
+    adminHint: {
+      UNASSIGNED: 'Assign an officer to this task.',
+      PENDING: (officer: string) => `Waiting for ${officer} to start the task.`,
+      IN_PROGRESS: (officer: string) => `${officer} is working on the visit.`,
+      ON_HOLD: (officer: string) => `${officer} put this task on hold.`,
+    },
+  },
   holdReasons: { CANNOT_CONTACT: 'Cannot contact', NOT_AT_ADDRESS: 'Not at address', NEEDS_ANOTHER_VISIT: 'Needs another visit', OTHER: 'Other' },
   closeOutcomes: { NOT_FOUND: 'Not found', MOVED_AWAY: 'Moved away', DECEASED: 'Deceased', REFUSED: 'Refused', DUPLICATE: 'Duplicate', NO_VISIT_NEEDED: 'No visit needed' },
   sexes: { M: 'Male', F: 'Female' },
@@ -141,6 +160,23 @@ export const visitKm: typeof visitEn = {
   actionSuccess: {
     start: 'បានចាប់ផ្ដើមកិច្ចការ។', hold: 'បានផ្អាកកិច្ចការ។', resume: 'បានបន្តកិច្ចការ។', complete: 'បានបញ្ចប់ការចុះសួរសុខទុក្ខ និងដាក់ព័ត៌មានចូលជួរផ្ញើទៅក្រសួង។',
     close: 'បានបិទកិច្ចការ។', 'hand-back': 'បានប្រគល់កិច្ចការទៅជួររបស់អ្នកគ្រប់គ្រង។',
+  },
+  progress: {
+    label: 'វឌ្ឍនភាព',
+    nextStep: 'ជំហានបន្ទាប់',
+    visited: 'បានចុះសួរសុខទុក្ខ',
+    completed: (when, outcome) => `បានបញ្ចប់ ${when}${outcome ? ` · ${outcome}` : ''}។`,
+    hint: {
+      PENDING: 'អានមូលហេតុដែលពលករត្រឡប់មកវិញនេះត្រូវបានបញ្ជូន រួចចាប់ផ្ដើមកិច្ចការនៅពេលអ្នកត្រៀមចុះសួរសុខទុក្ខ។',
+      IN_PROGRESS: 'ចុះសួរសុខទុក្ខគ្រួសារ រក្សាទុកការវាយតម្លៃជាមួយរូបថត រួចបញ្ចប់ការចុះសួរសុខទុក្ខ។',
+      ON_HOLD: 'បន្តកិច្ចការនៅពេលអ្នកអាចបន្តការចុះសួរសុខទុក្ខបាន។',
+    },
+    adminHint: {
+      UNASSIGNED: 'ចាត់តាំងមន្ត្រីសម្រាប់កិច្ចការនេះ។',
+      PENDING: (officer) => `កំពុងរង់ចាំ ${officer} ចាប់ផ្ដើមកិច្ចការ។`,
+      IN_PROGRESS: (officer) => `${officer} កំពុងធ្វើការចុះសួរសុខទុក្ខ។`,
+      ON_HOLD: (officer) => `${officer} បានផ្អាកកិច្ចការនេះ។`,
+    },
   },
   holdReasons: { CANNOT_CONTACT: 'មិនអាចទាក់ទងបាន', NOT_AT_ADDRESS: 'មិននៅអាសយដ្ឋាន', NEEDS_ANOTHER_VISIT: 'ត្រូវចុះសួរសុខទុក្ខម្ដងទៀត', OTHER: 'ផ្សេងទៀត' },
   closeOutcomes: { NOT_FOUND: 'រកមិនឃើញ', MOVED_AWAY: 'បានផ្លាស់ទីលំនៅ', DECEASED: 'បានទទួលមរណភាព', REFUSED: 'បានបដិសេធ', DUPLICATE: 'កិច្ចការស្ទួន', NO_VISIT_NEEDED: 'មិនត្រូវការចុះសួរសុខទុក្ខ' },

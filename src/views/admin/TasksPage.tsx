@@ -84,18 +84,18 @@ export function TasksPage() {
         <Button variant={queue ? 'default' : 'outline'} aria-pressed={queue} onClick={() => { if (!queue) update({ queue: 'unassigned' }) }}>{t.tasks.queue}</Button>
       </div>
       <div className="mb-4 space-y-4 rounded-lg border bg-card p-4">
-        <form key={JSON.stringify([queue, filters.assignee, filters.taskNumber])} onSubmit={applySearch} className="flex flex-wrap items-end gap-2">
-          <div className="space-y-1.5">
+        <form key={JSON.stringify([queue, filters.assignee, filters.taskNumber])} onSubmit={applySearch} className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+          <div className="grid min-w-0 gap-1.5">
             <Label htmlFor="task-number">{t.tasks.number}</Label>
-            <Input id="task-number" name="taskNumber" placeholder="TSK-00000001" pattern="[Tt][Ss][Kk]-[0-9]{8}" defaultValue={filters.taskNumber} />
+            <Input id="task-number" name="taskNumber" placeholder="TSK-00000001" pattern="[Tt][Ss][Kk]-[0-9]{8}" defaultValue={filters.taskNumber} className="h-9 w-full sm:w-48" />
           </div>
           {!queue && (
-            <div className="space-y-1.5">
+            <div className="grid min-w-0 gap-1.5">
               <Label htmlFor="task-assignee">{t.tasks.assigneeFilter}</Label>
-              <Input id="task-assignee" name="assignee" placeholder={t.tasks.assigneeHint} pattern="me|none|[1-9][0-9]{0,17}" defaultValue={filters.assignee} />
+              <Input id="task-assignee" name="assignee" placeholder={t.tasks.assigneeHint} pattern="me|none|[1-9][0-9]{0,17}" defaultValue={filters.assignee} className="h-9 w-full sm:w-48" />
             </div>
           )}
-          <Button type="submit" variant="outline" size="lg">{t.oversight.applyFilters}</Button>
+          <Button type="submit" variant="outline" size="lg" className="col-span-2 sm:col-auto">{t.oversight.applyFilters}</Button>
         </form>
         <CommunePicker value={filters} onChange={(value) => update({ provinceCode: value.provinceCode, districtCode: value.districtCode, communeCode: value.communeCode })} includeCommune />
         <div className="flex flex-wrap items-center gap-2">

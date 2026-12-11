@@ -12,8 +12,8 @@ const detailKey = (id: string) => ['tasks', 'detail', id] as const
 const visitKey = (id: string) => ['tasks', 'visit', id] as const
 const photoKey = (id: string) => ['tasks', 'visit-photo', id] as const
 
-export function useTasks(options: TaskListOptions) {
-  return useQuery({ queryKey: [...listKey, options], queryFn: () => taskService.list(options) })
+export function useTasks(options: TaskListOptions, enabled = true) {
+  return useQuery({ queryKey: [...listKey, options], queryFn: enabled ? () => taskService.list(options) : skipToken })
 }
 
 export function useTask(id: string, watchSubmissions = false) {

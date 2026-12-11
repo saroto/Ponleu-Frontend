@@ -35,37 +35,37 @@ export function ExchangeLogsPage() {
   return (
     <>
       <PageHeader title={t.nav.exchangeLogs} description={t.oversight.exchangeDescription} />
-      <form onSubmit={submitFilters} className="mb-4 flex flex-wrap items-end gap-2">
-        <div className="space-y-1.5">
+      <form onSubmit={submitFilters} className="mb-4 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="exchange-direction">{t.oversight.direction}</Label>
-          <NativeSelect id="exchange-direction" name="direction" defaultValue="OUTBOUND" className="block">
+          <NativeSelect id="exchange-direction" name="direction" defaultValue="OUTBOUND" className="block w-full">
             <option value="">{t.oversight.allDirections}</option>
             {EXCHANGE_DIRECTIONS.map((direction) => <option key={direction} value={direction}>{t.oversight.directions[direction]}</option>)}
           </NativeSelect>
         </div>
-        <div className="space-y-1.5">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="exchange-ministry">{t.oversight.ministry}</Label>
-          <NativeSelect id="exchange-ministry" name="ministry" className="block">
+          <NativeSelect id="exchange-ministry" name="ministry" className="block w-full">
             <option value="">{t.oversight.allMinistries}</option>
             {MINISTRIES.map((ministry) => <option key={ministry}>{ministry}</option>)}
           </NativeSelect>
         </div>
-        <div className="space-y-1.5">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="exchange-outcome">{t.oversight.outcome}</Label>
-          <NativeSelect id="exchange-outcome" name="outcome" className="block">
+          <NativeSelect id="exchange-outcome" name="outcome" className="block w-full">
             <option value="">{t.oversight.allOutcomes}</option>
             {EXCHANGE_OUTCOMES.map((outcome) => <option key={outcome} value={outcome}>{t.oversight.outcomes[outcome]}</option>)}
           </NativeSelect>
         </div>
-        <div className="space-y-1.5">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="exchange-transaction">{t.oversight.transaction}</Label>
-          <Input id="exchange-transaction" name="transactionId" maxLength={100} />
+          <Input id="exchange-transaction" name="transactionId" maxLength={100} className="h-9 w-full sm:w-44" />
         </div>
-        <div className="space-y-1.5">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="exchange-record">{t.oversight.record}</Label>
-          <Input id="exchange-record" name="recordReference" maxLength={100} />
+          <Input id="exchange-record" name="recordReference" maxLength={100} className="h-9 w-full sm:w-44" />
         </div>
-        <Button type="submit" variant="outline">{t.oversight.applyFilters}</Button>
+        <Button type="submit" variant="outline" size="lg" className="col-span-2 sm:col-auto">{t.oversight.applyFilters}</Button>
       </form>
       {error ? <ErrorState error={error} /> : isLoading ? <Skeleton className="h-48" /> : !data?.items.length ? (
         <EmptyState>{t.oversight.noExchanges}</EmptyState>

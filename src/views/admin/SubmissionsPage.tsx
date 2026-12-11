@@ -38,26 +38,26 @@ export function SubmissionsPage() {
   return (
     <>
       <PageHeader title={t.nav.submissions} description={t.oversight.submissionsDescription} />
-      <form onSubmit={submitFilters} className="mb-4 flex flex-wrap items-end gap-2">
-        <div className="space-y-1.5">
+      <form onSubmit={submitFilters} className="mb-4 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="submission-ministry">{t.oversight.ministry}</Label>
-          <NativeSelect id="submission-ministry" name="ministry" className="block">
+          <NativeSelect id="submission-ministry" name="ministry" className="block w-full">
             <option value="">{t.oversight.allMinistries}</option>
             {MINISTRIES.map((ministry) => <option key={ministry}>{ministry}</option>)}
           </NativeSelect>
         </div>
-        <div className="space-y-1.5">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="submission-task">{t.oversight.taskId}</Label>
-          <Input id="submission-task" name="taskId" inputMode="numeric" pattern="[0-9]+" className="max-w-32" />
+          <Input id="submission-task" name="taskId" inputMode="numeric" pattern="[0-9]+" className="h-9 w-full sm:w-32" />
         </div>
-        <div className="space-y-1.5">
+        <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="submission-sort">{t.oversight.sort}</Label>
-          <NativeSelect id="submission-sort" name="sort" className="block">
+          <NativeSelect id="submission-sort" name="sort" className="block w-full">
             <option value="createdAt">{t.oversight.newestFirst}</option>
             <option value="sentAt">{t.oversight.sentFirst}</option>
           </NativeSelect>
         </div>
-        <Button type="submit" variant="outline">{t.oversight.applyFilters}</Button>
+        <Button type="submit" variant="outline" size="lg" className="col-span-2 sm:col-auto">{t.oversight.applyFilters}</Button>
       </form>
       {error ? <ErrorState error={error} /> : isLoading ? <Skeleton className="h-48" /> : !data?.items.length ? (
         <EmptyState>{t.oversight.noSubmissions}</EmptyState>
