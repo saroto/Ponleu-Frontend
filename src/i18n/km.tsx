@@ -122,6 +122,7 @@ export const km: Dictionary = {
     officersCount: (n) => `មន្ត្រី ${n} នាក់`,
     communesCount: (n) => `${n} ឃុំនៅទីនេះ`,
     openTasksCount: (n) => `ភារកិច្ចកំពុងបើក ${n}`,
+    openTasksOverall: (n) => `ភារកិច្ចកំពុងបើកសរុប ${n}`,
     openTasksHere: 'ភារកិច្ចកំពុងបើកនៅទីនេះ',
     noOfficer: 'គ្មានមន្ត្រី',
     noOfficerHere: 'មិនទាន់មានមន្ត្រីធ្វើការនៅទីនេះទេ ដូច្នេះភារកិច្ចថ្មីពីឃុំនេះនៅតែមិនទាន់បានចាត់តាំង។',
@@ -235,12 +236,11 @@ export const km: Dictionary = {
 
   progress: {
     label: 'វឌ្ឍនភាព',
-    steps: { review: 'ពិនិត្យ', approved: 'បានអនុម័ត', assessment: 'វាយតម្លៃ', resolved: 'បានដោះស្រាយ', rejected: 'បានបដិសេធ' },
+    steps: { review: 'ពិនិត្យ', assessment: 'វាយតម្លៃ', resolved: 'បានដោះស្រាយ', rejected: 'បានបដិសេធ' },
     nextStep: 'ជំហានបន្ទាប់',
     resumeAssessment: 'បន្តការវាយតម្លៃ',
     hint: {
-      PENDING_REVIEW: 'ពិនិត្យមូលហេតុដែលគ្រួសារនេះត្រូវបានបញ្ជូន។ អនុម័តដើម្បីចាប់ផ្តើមការងារ ឬបដិសេធប្រសិនបើមិនពាក់ព័ន្ធ។',
-      APPROVED: 'ចុះសួរសុខទុក្ខគ្រួសារ រួចចាប់ផ្តើមការវាយតម្លៃ។',
+      PENDING_REVIEW: 'ពិនិត្យមូលហេតុដែលគ្រួសារនេះត្រូវបានបញ្ជូន រួចចាប់ផ្តើមការវាយតម្លៃ។ បដិសេធប្រសិនបើមិនពាក់ព័ន្ធ។',
       IN_ASSESSMENT: 'បញ្ចប់ការវាយតម្លៃ ហើយដោះស្រាយដោយភ្ជាប់រូបថតពីការចុះមូលដ្ឋាន ឬកំណត់អ្វីដែលនៅខ្វះ។',
       VERIFICATION_REQUIRED: 'ផ្ទៀងផ្ទាត់ព័ត៌មានជាមួយអាជ្ញាធរពាក់ព័ន្ធ រួចបន្តការវាយតម្លៃ។',
       FOLLOW_UP_REQUIRED: 'តាមដានជាមួយគ្រួសារ រួចបន្តការវាយតម្លៃ ឬដោះស្រាយ។',
@@ -253,7 +253,6 @@ export const km: Dictionary = {
 
   moveAction: {
     PENDING_REVIEW: 'ត្រឡប់ទៅពិនិត្យ',
-    APPROVED: 'អនុម័ត',
     IN_ASSESSMENT: 'ចាប់ផ្តើមវាយតម្លៃ',
     VERIFICATION_REQUIRED: 'ត្រូវការផ្ទៀងផ្ទាត់',
     FOLLOW_UP_REQUIRED: 'ត្រូវការតាមដាន',
@@ -499,6 +498,13 @@ export const km: Dictionary = {
     ministry: 'ក្រសួង',
     allMinistries: 'គ្រប់ក្រសួង',
     taskId: 'លេខសម្គាល់កិច្ចការ',
+    taskNumber: 'លេខកិច្ចការ',
+    taskNumberPlaceholder: 'ឧ. TSK-00000012',
+    taskNumberInvalid: 'បញ្ចូលលេខកិច្ចការដូចជា TSK-00000012 ឬត្រឹម 12។',
+    taskNotFound: (taskNumber) => `មិនមានកិច្ចការ ${taskNumber} ទេ។`,
+    findTask: 'ស្វែងរកកិច្ចការ',
+    sortNewestFailure: 'ថ្មីបំផុតមុន',
+    sortOldest: 'ចាស់បំផុតមុន',
     transaction: 'លេខសម្គាល់ប្រតិបត្តិការ',
     record: 'ឯកសារយោងកំណត់ត្រា',
     direction: 'ទិសដៅ',
@@ -606,7 +612,6 @@ export const km: Dictionary = {
 
   status: {
     PENDING_REVIEW: 'រង់ចាំពិនិត្យ',
-    APPROVED: 'បានអនុម័ត',
     IN_ASSESSMENT: 'កំពុងវាយតម្លៃ',
     VERIFICATION_REQUIRED: 'ត្រូវការផ្ទៀងផ្ទាត់',
     FOLLOW_UP_REQUIRED: 'ត្រូវការតាមដាន',

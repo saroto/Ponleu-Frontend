@@ -8,8 +8,8 @@ export function useOversightDashboard() {
   return useQuery({ queryKey: ['oversight-dashboard'], queryFn: oversightService.dashboard })
 }
 
-export function useFailedSubmissions(filters: SubmissionFilters, page: number) {
-  return useQuery({ queryKey: ['submissions', filters, page], queryFn: () => oversightService.submissions(filters, page) })
+export function useFailedSubmissions(filters: SubmissionFilters, page: number, enabled = true) {
+  return useQuery({ queryKey: ['submissions', filters, page], queryFn: () => oversightService.submissions(filters, page), enabled })
 }
 
 export function useExchangeLogs(filters: ExchangeFilters, page: number) {

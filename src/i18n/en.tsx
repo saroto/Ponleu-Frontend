@@ -139,6 +139,7 @@ export const en = {
     officersCount: (n: number) => `${n} ${plural(n, 'officer', 'officers')}`,
     communesCount: (n: number) => `${n} ${plural(n, 'commune', 'communes')} here`,
     openTasksCount: (n: number) => `${n} open ${plural(n, 'task', 'tasks')}`,
+    openTasksOverall: (n: number) => `${n} open ${plural(n, 'task', 'tasks')} overall`,
     openTasksHere: 'Open tasks here',
     noOfficer: 'No officer',
     noOfficerHere: 'No officer works here yet, so new tasks from this commune stay unassigned.',
@@ -253,14 +254,13 @@ export const en = {
   /** The stepper and "what to do next" panel at the top of a referral. */
   progress: {
     label: 'Progress',
-    steps: { review: 'Review', approved: 'Approved', assessment: 'Assessment', resolved: 'Resolved', rejected: 'Rejected' },
+    steps: { review: 'Review', assessment: 'Assessment', resolved: 'Resolved', rejected: 'Rejected' },
     nextStep: 'Next step',
     /** Back to IN_ASSESSMENT from verification or follow-up: the assessment already started. */
     resumeAssessment: 'Continue assessment',
     /** What the officer should do while the referral has this status. */
     hint: {
-      PENDING_REVIEW: "Check why this household was referred. Approve it to start work, or reject it if it doesn't apply.",
-      APPROVED: 'Visit the household, then start the assessment.',
+      PENDING_REVIEW: "Check why this household was referred, then start the assessment. Reject it if it doesn't apply.",
       IN_ASSESSMENT: 'Finish the assessment and resolve it with photos from the visit, or flag what is missing.',
       VERIFICATION_REQUIRED: 'Confirm the details with the responsible authority, then continue the assessment.',
       FOLLOW_UP_REQUIRED: 'Follow up with the household, then continue the assessment or resolve it.',
@@ -274,7 +274,6 @@ export const en = {
   /** Button label for moving a referral *to* a status. */
   moveAction: {
     PENDING_REVIEW: 'Back to review',
-    APPROVED: 'Approve',
     IN_ASSESSMENT: 'Start assessment',
     VERIFICATION_REQUIRED: 'Needs verification',
     FOLLOW_UP_REQUIRED: 'Needs follow-up',
@@ -520,6 +519,13 @@ export const en = {
     ministry: 'Ministry',
     allMinistries: 'All ministries',
     taskId: 'Task ID',
+    taskNumber: 'Task number',
+    taskNumberPlaceholder: 'e.g. TSK-00000012',
+    taskNumberInvalid: 'Enter a task number like TSK-00000012, or just 12.',
+    taskNotFound: (taskNumber: string) => `There is no task ${taskNumber}.`,
+    findTask: 'Find task',
+    sortNewestFailure: 'Newest first',
+    sortOldest: 'Oldest first',
     transaction: 'Transaction ID',
     record: 'Record reference',
     direction: 'Direction',
@@ -629,7 +635,6 @@ export const en = {
   // ---- enum labels ----------------------------------------------------------
   status: {
     PENDING_REVIEW: 'Pending review',
-    APPROVED: 'Approved',
     IN_ASSESSMENT: 'In assessment',
     VERIFICATION_REQUIRED: 'Verification required',
     FOLLOW_UP_REQUIRED: 'Follow-up required',

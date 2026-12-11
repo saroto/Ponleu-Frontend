@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col bg-muted/30">
       {/* Navbar: brand on the left; theme, language and the signed-in user on the right. */}
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/75 md:px-5">
+      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/75 md:px-5">
         <Link href={homePath(can)} className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <BrandMark size={36} priority />
           <div className="min-w-0 leading-tight">
@@ -52,14 +52,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-1">
           <ThemeMenu />
           <LanguageMenu />
-          <Separator orientation="vertical" className="mx-1 h-6" />
+          <Separator orientation="vertical" className="mx-1 h-6 data-vertical:self-center" />
           <UserMenu />
         </div>
       </header>
 
       <div className="flex flex-1 flex-col md:flex-row">
         {/* Sidebar: navigation only. Sticks under the navbar on desktop, a wrapping grid on mobile. */}
-        <aside className="shrink-0 border-b bg-background md:sticky md:top-14 md:h-[calc(100svh-3.5rem)] md:overflow-y-auto md:w-60 md:border-r md:border-b-0">
+        <aside className="shrink-0 border-b bg-background md:sticky md:top-16 md:h-[calc(100svh-4rem)] md:overflow-y-auto md:w-60 md:border-r md:border-b-0">
           <nav className="flex flex-wrap gap-1 p-2 md:flex-col md:flex-nowrap md:p-3">
             {items.map((item, i) => (
               <Fragment key={item.key}>

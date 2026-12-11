@@ -70,7 +70,7 @@ Dark mode uses `next-themes` (`class="dark"` on `<html>`) and the `.dark` variab
 
 ## Built ahead of the backend
 
-The referral workflow (approve / assess / resolve / reject, assign, comment, evidence photos), the dashboard stats
+The referral workflow (assess / resolve / reject, assign, comment, evidence photos), the dashboard stats
 and the audit log page are built and work in `dev:mock`, but **ponleu-backend has no endpoints for them yet**.
 The spec for the backend is in [`docs/backend-contract.md`](docs/backend-contract.md).
 

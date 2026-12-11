@@ -8,12 +8,17 @@ import { PRIORITY_STYLE, STATUS_STYLE } from '@/lib/format'
 import type { Priority, ReferralStatus } from '@/types/referrals'
 import { cn } from '@/lib/utils'
 
+/** A grey chevron (readable in light and dark), drawn as a background so it needs no wrapper element. */
+const SELECT_CHEVRON = `bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23737373'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m6%209%206%206%206-6'/%3E%3C/svg%3E")] bg-size-[1rem] bg-position-[right_0.625rem_center] bg-no-repeat`
+
 /** Plain styled <select>: predictable, keyboard-friendly, zero API surprises. */
 export function NativeSelect({ className, children, ...props }: ComponentProps<'select'>) {
   return (
     <select
       className={cn(
-        'h-9 max-w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-base shadow-xs md:text-sm outline-none',
+        // Our own chevron instead of the browser's, which sits flush against the right edge.
+        'h-9 max-w-full min-w-0 appearance-none rounded-md border border-input bg-background ps-2.5 pe-9 text-base shadow-xs md:text-sm outline-none',
+        SELECT_CHEVRON,
         'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50',
         className,
       )}

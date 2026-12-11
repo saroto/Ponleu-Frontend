@@ -16,6 +16,25 @@ export function useTasks(options: TaskListOptions) {
   return useQuery({ queryKey: [...listKey, options], queryFn: () => taskService.list(options) })
 }
 
+/** The internal id of the task with this number (TSK-00000012), or null when there is none. */
+export function useTaskIdByNumber(taskNumber: string | undefined) {
+  return useQuery({
+    queryKey: [...listKey, 'by-number', taskNumber],
+    queryFn: taskNumber
+      ? async () => {
+          const { items } = await taskService.list({
+            filters: { status: [], priority: [], type: [], matchResult: [], unassignedReason: [], taskNumber },
+            sort: 'taskNumber',
+            page: 1,
+            perPage: 1,
+          })
+          return items[0]?.id ?? null
+        }
+      : skipToken,
+    staleTime: Infinity, // a task's number never changes
+  })
+}
+
 export function useTask(id: string, watchSubmissions = false) {
   return useQuery({
     queryKey: detailKey(id),

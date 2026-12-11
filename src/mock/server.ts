@@ -779,7 +779,7 @@ function oversightDashboard(): OversightDashboard {
     householdsReceived: dataset.idpoor_household_statuses.length,
     returneesWithoutTicket: dataset.mlvt_returnees.length - db.events.filter((event) => event.referralId != null).length,
     ticketsByStatus: {
-      PENDING: count('PENDING_REVIEW', 'APPROVED'), IN_PROGRESS: count('IN_ASSESSMENT'),
+      PENDING: count('PENDING_REVIEW'), IN_PROGRESS: count('IN_ASSESSMENT'),
       ON_HOLD: count('VERIFICATION_REQUIRED', 'FOLLOW_UP_REQUIRED'), COMPLETED: count('RESOLVED', 'REJECTED'),
     },
     waitingForAdmin: {
@@ -1183,7 +1183,8 @@ function route(method: string, path: string, query: Query, body: Body, token: st
       .map((commune) => {
         const tasks = db.referrals.filter((task) => task.communeCode === commune.code && !isClosed(task.status))
         const officers = db.users.filter((user) => user.active && scopeOf(user.id).communeCodes.has(commune.code))
-          .map((user) => ({ ...officerSummary(user.id)!, openTasks: tasks.filter((task) => task.officerId === user.id).length }))
+          // Like the backend: an officer's open tasks across all of their communes, not just this one.
+          .map((user) => ({ ...officerSummary(user.id)!, openTasks: db.referrals.filter((task) => task.officerId === user.id && !isClosed(task.status)).length }))
         return { commune: area(commune), officers, openTasks: tasks.length }
       }))
   }

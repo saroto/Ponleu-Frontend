@@ -5,7 +5,8 @@ import type { ExchangeLog, OversightDashboard, Submission } from '@/types/oversi
 export interface SubmissionFilters {
   ministry?: Submission['ministry']
   taskId?: string
-  sort: 'createdAt' | 'sentAt'
+  /** Failed sends have no sent time (the backend sets it only on success), so only creation order is meaningful. */
+  sort: 'newest' | 'oldest'
 }
 
 export interface ExchangeFilters {
@@ -36,7 +37,7 @@ export const oversightService = {
     'filter[status]': 'FAILED',
     'filter[ministry]': ministry,
     'filter[taskId]': taskId,
-    sort: `-${sort}`,
+    sort: sort === 'newest' ? '-createdAt' : 'createdAt',
   }, page, 20),
   resend: (id: number) => api.post(`/submissions/${id}/resend`),
   exchangeLogs: (filters: ExchangeFilters, page: number) => getPage<ExchangeLog>('/exchange-logs', {

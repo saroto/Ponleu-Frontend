@@ -48,7 +48,7 @@ function summarize(communes: CommuneCoverage[]): Coverage {
     for (const o of c.officers) {
       const entry = officers.get(o.id) ?? { id: o.id, fullName: o.fullName, username: o.username, communes: 0, openTasks: 0 }
       entry.communes += 1
-      entry.openTasks += o.openTasks
+      entry.openTasks = o.openTasks // the officer's total across all their communes, the same in every row
       officers.set(o.id, entry)
     }
   return {
@@ -188,7 +188,7 @@ export function GeographyPage() {
         </div>
       </div>
 
-      <section ref={details} aria-live="polite" className="mt-6 scroll-mt-20">
+      <section ref={details} aria-live="polite" className="mt-6 scroll-mt-24">
         {!selection.province ? (
           <Overview officerCommunes={seesCoverage ? [] : mine.list} onPick={select} />
         ) : !selection.district ? (
@@ -367,13 +367,13 @@ function CoverageDetails({
                   {!single && <span>{t.geography.communesCount(o.communes)}</span>}
                   {seeTasks ? (
                     <Link
-                      href={paths.tasks(`${tasksQuery}&assignee=${o.id}&${OPEN_TASKS}`)}
+                      href={paths.tasks(`assignee=${o.id}&${OPEN_TASKS}`)}
                       className="font-medium text-foreground tabular-nums hover:underline"
                     >
-                      {t.geography.openTasksCount(o.openTasks)}
+                      {t.geography.openTasksOverall(o.openTasks)}
                     </Link>
                   ) : (
-                    <span className="tabular-nums">{t.geography.openTasksCount(o.openTasks)}</span>
+                    <span className="tabular-nums">{t.geography.openTasksOverall(o.openTasks)}</span>
                   )}
                 </div>
               </li>

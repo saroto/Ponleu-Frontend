@@ -9,6 +9,7 @@ import { useAuth } from '@/hook/auth'
 import { useOversightDashboard } from '@/hook/oversight'
 import { useI18n } from '@/i18n'
 import { paths } from '@/lib/access'
+import { cn } from '@/lib/utils'
 import { DashboardPage } from '@/views/referrals/DashboardPage'
 
 export function DashboardContent() {
@@ -52,15 +53,26 @@ function OversightDashboard() {
 
 function Metric({ label, value, href }: { label: string; value: string; href?: string }) {
   return (
-    <Card>
+    <Card className={cn('relative', href && 'transition-colors hover:bg-brand-soft/40 hover:ring-brand/40 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50')}>
       <CardContent className="space-y-2">
-        {href ? (
-          <Link href={href} className="inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline">
-            {label}<ArrowUpRight className="size-4" aria-hidden="true" />
-          </Link>
-        ) : <p className="text-sm text-muted-foreground">{label}</p>}
+        <p className={cn('text-sm text-muted-foreground', href && 'pe-10')}>
+          {href ? (
+            // The link covers the whole card; the arrow sits in the corner as its visual cue.
+            <Link href={href} className="outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-['']">
+              {label}
+            </Link>
+          ) : label}
+        </p>
         <p className="text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
       </CardContent>
+      {href && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-4 end-4 grid size-8 place-items-center rounded-full border bg-background text-muted-foreground transition-colors group-hover/card:border-brand/40 group-hover/card:text-brand"
+        >
+          <ArrowUpRight className="size-4" />
+        </span>
+      )}
     </Card>
   )
 }
