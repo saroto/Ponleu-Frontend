@@ -19,14 +19,45 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly errors: FieldViolation[]
+  /** Seconds the server asked us to wait (Retry-After on 429/503), when it said. */
+  readonly retryAfter?: number
+  /** Correlation id from the backend (X-Request-Id), for support tickets and log lookups. */
+  readonly requestId?: string
 
-  constructor(status: number, code: string, message: string, errors: FieldViolation[] = []) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    errors: FieldViolation[] = [],
+    meta: { retryAfter?: number; requestId?: string } = {},
+  ) {
     super(message)
+    this.name = 'ApiError'
     this.status = status
     this.code = code
     this.errors = errors
+    this.retryAfter = meta.retryAfter
+    this.requestId = meta.requestId
   }
 }
+
+/** Client-side failure codes (status 0: no HTTP response at all). */
+export const NETWORK_ERROR = 'NETWORK_ERROR'
+export const TIMEOUT = 'TIMEOUT'
+export const OFFLINE = 'OFFLINE'
+
+/** Retry-After is either delay-seconds or an HTTP date. */
+function parseRetryAfter(value: unknown): number | undefined {
+  if (typeof value !== 'string' || !value.trim()) return undefined
+  const seconds = Number(value)
+  if (Number.isFinite(seconds)) return Math.max(0, seconds)
+  const date = Date.parse(value)
+  return Number.isNaN(date) ? undefined : Math.max(0, Math.round((date - Date.now()) / 1000))
+}
+
+/** Responses are only trusted as the API envelope when they look like one (proxies can send HTML error pages). */
+const isEnvelope = (body: unknown): body is ApiEnvelope<unknown> =>
+  typeof body === 'object' && body !== null && 'status' in body && typeof (body as { status: unknown }).status === 'string'
 
 // ---- browser-only mock session ----------------------------------------------
 const REFRESH_KEY = 'ponleu.refresh'
@@ -124,6 +155,7 @@ async function send<T>(method: string, path: string, body?: unknown, auth = true
   const params = buildParams(query)
   let status: number
   let envelope: ApiEnvelope<T> | null = null
+  let meta: { retryAfter?: number; requestId?: string } = {}
 
   if (MOCK_API) {
     // In-browser fake backend (npm run dev:mock). Lazy-loaded so it never ships in real builds.
@@ -136,25 +168,46 @@ async function send<T>(method: string, path: string, body?: unknown, auth = true
     const headers: Record<string, string> = {}
     if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
 
-    const res = await axiosClient.request<ApiEnvelope<T>>({
-      method,
-      url: path,
-      params,
-      headers,
-      data: multipart ? body : JSON.stringify(body),
-      // The API wrapper handles HTTP statuses and backend error codes together.
-      validateStatus: () => true,
-    })
+    // Fail fast when the browser knows there's no connection, instead of waiting for the timeout.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new ApiError(0, OFFLINE, 'You are offline')
+    }
+
+    let res
+    try {
+      res = await axiosClient.request<unknown>({
+        method,
+        url: path,
+        params,
+        headers,
+        data: multipart ? body : JSON.stringify(body),
+        // The API wrapper handles HTTP statuses and backend error codes together.
+        validateStatus: () => true,
+      })
+    } catch (err) {
+      // No HTTP response: DNS, refused connection, CORS, abort or timeout. Normalise to ApiError so
+      // every caller (and the retry policy) handles one error type.
+      if (isAxiosError(err)) {
+        const timedOut = err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT'
+        throw new ApiError(0, timedOut ? TIMEOUT : NETWORK_ERROR, err.message)
+      }
+      throw err
+    }
     status = res.status
-    envelope = res.data
+    envelope = isEnvelope(res.data) ? (res.data as ApiEnvelope<T>) : null
+    meta = {
+      retryAfter: parseRetryAfter(res.headers['retry-after']),
+      requestId: typeof res.headers['x-request-id'] === 'string' ? res.headers['x-request-id'] : undefined,
+    }
   }
 
   if (status >= 400 || envelope?.status === 'ERROR') {
     throw new ApiError(
       status,
-      envelope?.code ?? 'HTTP_' + status,
-      envelope?.message ?? 'Request failed',
+      envelope?.code || 'HTTP_' + status,
+      envelope?.message || 'Request failed',
       envelope?.errors ?? [],
+      meta,
     )
   }
   return envelope?.data as T
@@ -171,7 +224,16 @@ async function withSession<T>(sendRequest: () => Promise<T>): Promise<T> {
     return await sendRequest()
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 401) throw err
-    if (await refreshSession()) return sendRequest()
+    if (await refreshSession()) {
+      try {
+        return await sendRequest()
+      } catch (retryErr) {
+        // Fresh tokens and still 401: the account was disabled or the session revoked server-side.
+        // Treat it as the end of the session rather than failing silently (401s show no toast).
+        if (retryErr instanceof ApiError && retryErr.status === 401) onSessionExpired()
+        throw retryErr
+      }
+    }
     onSessionExpired()
     throw err
   }
@@ -186,10 +248,13 @@ async function fetchBlob(path: string): Promise<Blob> {
       if (res.status >= 400) throw new ApiError(res.status, 'HTTP_' + res.status, i18n().t.errors.fileLoad)
       return res.blob!
     }
-    const res = await axiosClient.get<Blob>(path, {
-      responseType: 'blob',
-      validateStatus: () => true,
-    })
+    let res
+    try {
+      res = await axiosClient.get<Blob>(path, { responseType: 'blob', validateStatus: () => true })
+    } catch (err) {
+      if (isAxiosError(err)) throw new ApiError(0, err.code === 'ECONNABORTED' ? TIMEOUT : NETWORK_ERROR, err.message)
+      throw err
+    }
     if (res.status < 200 || res.status >= 300) {
       throw new ApiError(res.status, 'HTTP_' + res.status, i18n().t.errors.fileLoad)
     }
@@ -218,7 +283,18 @@ export const api = {
 export function errorMessage(err: unknown): string {
   const { t } = i18n()
   if (err instanceof ApiError) {
-    const message = t.errors[err.code] ?? (err.code.startsWith('HTTP_') && err.status >= 500 ? t.errors.generic : err.message)
+    if (err.code === OFFLINE) return t.errors.offline
+    if (err.code === TIMEOUT) return t.errors.timeout
+    if (err.code === NETWORK_ERROR) return t.errors.network
+    const message =
+      t.errors[err.code] ??
+      (err.code.startsWith('HTTP_')
+        ? err.status === 429
+          ? t.errors.rateLimited
+          : err.status >= 500
+            ? t.errors.generic
+            : err.message
+        : err.message)
     const fields = err.errors.map((e) => `${e.field}: ${e.message}`).join(', ')
     return fields ? `${message} (${fields})` : message
   }

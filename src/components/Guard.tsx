@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, type ReactNode } from 'react'
+import { ShieldX } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { DocumentTitle, EmptyState } from '@/components/common'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -48,5 +49,14 @@ export function Guard({ route, children }: { route: RouteKey; children: ReactNod
         <Skeleton className="h-96" />
       </>
     )
-  return canOpenRoute(can, route) ? children : <EmptyState>{t.shell.noAccess}</EmptyState>
+  return canOpenRoute(can, route) ? (
+    children
+  ) : (
+    <>
+      <DocumentTitle title={t.shell.noAccessTitle} />
+      <EmptyState icon={ShieldX} title={t.shell.noAccessTitle} className="py-20">
+        {t.shell.noAccess}
+      </EmptyState>
+    </>
+  )
 }

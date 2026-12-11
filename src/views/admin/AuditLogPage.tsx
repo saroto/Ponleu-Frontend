@@ -1,10 +1,12 @@
 'use client'
 
 import Link from 'next/link'
+import { Ban, CheckCircle2, FileSearch, ShieldCheck, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { useSearchParamsState } from '@/lib/navigation'
-import { EmptyState, ErrorState, NativeSelect, PageHeader, Pagination } from '@/components/common'
+import { QueryState, TableSkeleton } from '@/components/states'
+import { EmptyState, InitialsAvatar, NativeSelect, PageHeader, Pagination, Surface, Toolbar } from '@/components/common'
+import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useI18n } from '@/i18n'
 import { canVisit, paths } from '@/lib/access'
@@ -28,6 +30,11 @@ const OUTCOME_STYLE: Record<AuditOutcome, string> = {
   DENIED: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200',
   FAILED: 'bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200',
 }
+const OUTCOME_ICON: Record<AuditOutcome, LucideIcon> = {
+  ALLOWED: CheckCircle2,
+  DENIED: Ban,
+  FAILED: TriangleAlert,
+}
 
 /** Read-only view of access_audit_logs (append-only in the DB). Filters live in the URL. */
 export function AuditLogPage() {
@@ -41,7 +48,8 @@ export function AuditLogPage() {
   const page = Number(params.get('page') ?? 0)
 
   const users = useUsers()
-  const { data, isLoading, error, isFetching } = useAuditLog({ action, resource, outcome, userId, page, size: PAGE_SIZE })
+  const filtered = !!(action || resource || outcome || userId)
+  const audit = useAuditLog({ action, resource, outcome, userId, page, size: PAGE_SIZE })
 
   function update(key: string, value: string | undefined) {
     const next = new URLSearchParams(params)
@@ -53,10 +61,10 @@ export function AuditLogPage() {
 
   return (
     <>
-      <PageHeader title={t.audit.title} description={t.audit.desc} />
+      <PageHeader title={t.audit.title} description={t.audit.desc} icon={ShieldCheck} />
 
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        <NativeSelect value={userId ?? ''} onChange={(e) => update('user', e.target.value || undefined)}>
+      <Toolbar className="grid grid-cols-2 sm:flex">
+        <NativeSelect aria-label={t.audit.col.user} value={userId ?? ''} onChange={(e) => update('user', e.target.value || undefined)}>
           <option value="">{t.audit.everyUser}</option>
           {users.data?.map((u) => (
             <option key={u.id} value={u.id}>
@@ -73,71 +81,122 @@ export function AuditLogPage() {
           onChange={(v) => update('resource', v)}
         />
         <Filter label={t.audit.everyOutcome} labels={t.auditOutcome} values={AUDIT_OUTCOMES} value={outcome} onChange={(v) => update('outcome', v)} />
-        {isFetching && !isLoading && <span className="self-center text-xs text-muted-foreground">{t.common.updating}</span>}
-      </div>
+        {filtered && (
+          <Button variant="ghost" size="sm" onClick={() => setParams(new URLSearchParams())}>
+            <X /> {t.referrals.clearFilters}
+          </Button>
+        )}
+        <span className="col-span-2 text-sm text-muted-foreground tabular-nums sm:ml-auto">
+          {audit.isFetching && !audit.isPending ? t.common.updating : null}
+        </span>
+      </Toolbar>
 
-      {error ? (
-        <ErrorState error={error} />
-      ) : isLoading ? (
-        <Skeleton className="h-96" />
-      ) : data && data.items.length === 0 ? (
-        <EmptyState>{t.audit.none}</EmptyState>
-      ) : (
-        <div className="rounded-lg border bg-background">
-          <Table className="table-stack">
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t.audit.col.when}</TableHead>
-                <TableHead>{t.audit.col.user}</TableHead>
-                <TableHead>{t.audit.col.action}</TableHead>
-                <TableHead>{t.audit.col.resource}</TableHead>
-                <TableHead>{t.audit.col.location}</TableHead>
-                <TableHead>{t.audit.col.outcome}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data?.items.map((e) => (
-                <TableRow key={e.id}>
-                  <TableCell data-label={t.audit.col.when} className="whitespace-nowrap text-muted-foreground">{dateTime(e.createdAt)}</TableCell>
-                  <TableCell data-label={t.audit.col.user}>
-                    {e.actor ? (
-                      canVisit(can, paths.user(e.actor.id)) ? (
-                        <Link href={paths.user(e.actor.id)} className="hover:underline">
-                          {e.actor.fullName}
-                        </Link>
-                      ) : (
-                        e.actor.fullName
-                      )
-                    ) : (
-                      <span className="text-muted-foreground">{t.audit.anonymous}</span>
-                    )}
-                  </TableCell>
-                  <TableCell data-label={t.audit.col.action}>{label(t.auditAction, e.action)}</TableCell>
-                  <TableCell data-label={t.audit.col.resource}>
-                    <span>
-                      <ResourceCell entry={e} />
-                    </span>
-                  </TableCell>
-                  <TableCell data-label={t.audit.col.location} className="font-mono text-xs">
-                    <span>
-                      {e.communeCode ?? '—'}
-                      {e.villageId != null && ` · v${e.villageId}`}
-                    </span>
-                  </TableCell>
-                  <TableCell data-label={t.audit.col.outcome}>
-                    <Badge className={cn('border-transparent font-medium', OUTCOME_STYLE[e.outcome])}>{label(t.auditOutcome, e.outcome)}</Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-
-      {data && data.totalItems > 0 && (
-        <Pagination page={page} size={PAGE_SIZE} total={data.totalItems} onPage={(p) => update('page', String(p))} />
-      )}
+      <QueryState
+        query={audit}
+        loading={<TableSkeleton rows={10} columns={6} />}
+        isEmpty={(d) => d.items.length === 0}
+        empty={
+          page > 0 ? (
+            <EmptyState
+              icon={FileSearch}
+              action={
+                <Button variant="outline" size="sm" onClick={() => update('page', undefined)}>
+                  {t.state.firstPage}
+                </Button>
+              }
+            >
+              {t.state.pageEmpty}
+            </EmptyState>
+          ) : filtered ? (
+            <EmptyState
+              icon={FileSearch}
+              action={
+                <Button variant="outline" size="sm" onClick={() => setParams(new URLSearchParams())}>
+                  {t.referrals.clearFilters}
+                </Button>
+              }
+            >
+              {t.audit.none}
+            </EmptyState>
+          ) : (
+            <EmptyState icon={ShieldCheck}>{t.audit.empty}</EmptyState>
+          )
+        }
+      >
+        {(data) => (
+          <>
+            <Surface>
+              <Table className="table-stack">
+                <TableHeader className="bg-muted/40">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="pl-4">{t.audit.col.when}</TableHead>
+                    <TableHead>{t.audit.col.user}</TableHead>
+                    <TableHead>{t.audit.col.action}</TableHead>
+                    <TableHead>{t.audit.col.resource}</TableHead>
+                    <TableHead>{t.audit.col.location}</TableHead>
+                    <TableHead className="pr-4">{t.audit.col.outcome}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.items.map((e) => (
+                    <TableRow key={e.id}>
+                      <TableCell data-label={t.audit.col.when} className="pl-4 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                        {dateTime(e.createdAt)}
+                      </TableCell>
+                      <TableCell data-label={t.audit.col.user}>
+                        {e.actor ? (
+                          <span className="inline-flex items-center gap-2">
+                            <InitialsAvatar name={e.actor.fullName} className="size-6 text-[0.6rem]" />
+                            {canVisit(can, paths.user(e.actor.id)) ? (
+                              <Link href={paths.user(e.actor.id)} className="touch-target font-medium hover:underline">
+                                {e.actor.fullName}
+                              </Link>
+                            ) : (
+                              <span className="font-medium">{e.actor.fullName}</span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">{t.audit.anonymous}</span>
+                        )}
+                      </TableCell>
+                      <TableCell data-label={t.audit.col.action}>{label(t.auditAction, e.action)}</TableCell>
+                      <TableCell data-label={t.audit.col.resource}>
+                        <span>
+                          <ResourceCell entry={e} />
+                        </span>
+                      </TableCell>
+                      <TableCell data-label={t.audit.col.location} className="font-mono text-xs">
+                        <span>
+                          {e.communeCode ?? '—'}
+                          {e.villageId != null && ` · v${e.villageId}`}
+                        </span>
+                      </TableCell>
+                      <TableCell data-label={t.audit.col.outcome} className="pr-4">
+                        <OutcomeBadge outcome={e.outcome} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Surface>
+            {data.totalItems > PAGE_SIZE && (
+              <Pagination page={page} size={PAGE_SIZE} total={data.totalItems} onPage={(p) => update('page', String(p))} />
+            )}
+          </>
+        )}
+      </QueryState>
     </>
+  )
+}
+
+function OutcomeBadge({ outcome }: { outcome: AuditOutcome }) {
+  const { t, label } = useI18n()
+  const Icon = OUTCOME_ICON[outcome]
+  return (
+    <Badge className={cn('border-transparent font-medium', OUTCOME_STYLE[outcome])}>
+      <Icon aria-hidden />
+      {label(t.auditOutcome, outcome)}
+    </Badge>
   )
 }
 
@@ -163,7 +222,7 @@ function ResourceCell({ entry }: { entry: AuditEntry }) {
     </>
   )
   return to ? (
-    <Link href={to} className="hover:underline">
+    <Link href={to} className="touch-target hover:underline">
       {label}
     </Link>
   ) : (
@@ -185,7 +244,7 @@ function Filter<T extends string>({
   onChange: (value: T | undefined) => void
 }) {
   return (
-    <NativeSelect value={value ?? ''} onChange={(e) => onChange((e.target.value as T) || undefined)}>
+    <NativeSelect aria-label={label} value={value ?? ''} onChange={(e) => onChange((e.target.value as T) || undefined)}>
       <option value="">{label}</option>
       {values.map((v) => (
         <option key={v} value={v}>

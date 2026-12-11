@@ -28,7 +28,7 @@ function apiError(status: number, code: string, message: string) {
 
 function forwardResponse(upstream: Response) {
   const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
-  for (const name of ['content-type', 'content-disposition', 'content-security-policy', 'retry-after']) {
+  for (const name of ['content-type', 'content-disposition', 'content-security-policy', 'retry-after', 'x-request-id']) {
     const value = upstream.headers.get(name)
     if (value) headers.set(name, value)
   }
@@ -78,6 +78,8 @@ async function handle(request: NextRequest, { params }: Context) {
       headers,
       cache: 'no-store',
       redirect: 'error',
+      // Never hold a browser request open forever on a hung backend: answer 504 instead.
+      signal: AbortSignal.timeout(30_000),
     }
     if (refresh || logout) {
       headers.set('Content-Type', 'application/json')
@@ -116,8 +118,12 @@ async function handle(request: NextRequest, { params }: Context) {
       clearAuthCookies(response)
     }
     return response
-  } catch {
-    const response = apiError(502, 'HTTP_502', 'Backend request failed')
+  } catch (err) {
+    // Distinguish "backend too slow" (504) from "backend unreachable" (502) for the UI and the logs.
+    const timedOut = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')
+    const response = timedOut
+      ? apiError(504, 'HTTP_504', 'Backend request timed out')
+      : apiError(502, 'HTTP_502', 'Backend request failed')
     if (logout) clearAuthCookies(response)
     return response
   }

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { Check, ChevronRight, Layers, Map, MapPin, Search, type LucideIcon } from 'lucide-react'
 import { BiName, ErrorState, PageHeader } from '@/components/common'
-import { Button } from '@/components/ui/button'
+import { OFFLINE_ERROR } from '@/components/states'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useGeographyCommunes, useGeographyDistricts, useGeographyProvinces } from '@/hook/geography'
@@ -24,8 +24,8 @@ export function GeographyPage() {
 
   return (
     <>
-      <PageHeader title={t.nav.geography} />
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <PageHeader title={t.nav.geography} description={t.geography.desc} icon={Map} />
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
         {selection.province && (
           <nav aria-label={t.geography.locationPath} className="border-b bg-muted/35 px-4 py-2 sm:px-5">
             <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -122,13 +122,14 @@ function AreaPanel({
 
   if (prompt) {
     content = <PanelMessage>{prompt}</PanelMessage>
-  } else if (query.isError && !query.data) {
+  } else if ((query.isError || query.fetchStatus === 'paused') && !query.data) {
     content = (
-      <div className="space-y-3 px-4 py-4">
-        <div role="alert"><ErrorState error={query.error} /></div>
-        <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
-          {t.geography.retry}
-        </Button>
+      <div className="px-4 py-4">
+        <ErrorState
+          error={query.isError ? query.error : OFFLINE_ERROR}
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
       </div>
     )
   } else if (query.isPending) {

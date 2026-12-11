@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { MessageSquarePlus, UserCog } from 'lucide-react'
-import { NativeSelect, Textarea } from '@/components/common'
+import { ErrorState, NativeSelect, Textarea } from '@/components/common'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/hook/auth'
@@ -12,47 +11,29 @@ import type { ReferralDetail } from '@/types/referrals'
 import { isClosed, REMARKS_MAX } from '@/lib/workflow'
 
 /**
- * Assignment and comments on the referral detail page. Status moves live in ReferralProgress at the
- * top of the page. Needs the proposed REFERRAL_UPDATE / REFERRAL_ASSIGN permissions; against today's
- * backend nobody has them, so it renders nothing.
+ * Who works on the referral, with "Change" for users who may assign. Officers are assigned per village,
+ * so a referral without one can't be assigned. Shown as a row of the Details card.
  */
-export function ReferralActions({ referral }: { referral: ReferralDetail }) {
+export function AssignedOfficer({ referral }: { referral: ReferralDetail }) {
   const { can } = useAuth()
   const { t } = useI18n()
-  const canUpdate = can('REFERRAL_UPDATE')
-  const canAssign = can('REFERRAL_ASSIGN')
   const [assigning, setAssigning] = useState(false)
-
-  if (!canUpdate && !canAssign) return null
-  const closed = isClosed(referral.status)
+  const canChange = can('REFERRAL_ASSIGN') && !isClosed(referral.status) && !!referral.village
+  const name = referral.assignedOfficer?.fullName
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t.actions.title}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        {canAssign && !closed && (
-          <div className="space-y-2">
-            <div className="text-xs font-medium uppercase text-muted-foreground">{t.actions.assignedOfficer}</div>
-            {referral.village ? (
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span>{referral.assignedOfficer?.fullName ?? <span className="text-muted-foreground">{t.common.unassigned}</span>}</span>
-                <Button size="sm" variant="outline" onClick={() => setAssigning(true)}>
-                  <UserCog /> {t.actions.change}
-                </Button>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">{t.actions.noVillage}</p>
-            )}
-          </div>
-        )}
-
-        {canUpdate && <CommentForm referralId={referral.id} />}
-      </CardContent>
-
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <span className={name ? undefined : 'text-amber-700 dark:text-amber-400'}>{name ?? t.common.unassigned}</span>
+      {canChange && (
+        <Button size="xs" variant="outline" onClick={() => setAssigning(true)}>
+          <UserCog /> {t.actions.change}
+        </Button>
+      )}
+      {can('REFERRAL_ASSIGN') && !isClosed(referral.status) && !referral.village && (
+        <p className="basis-full text-xs text-muted-foreground">{t.actions.noVillage}</p>
+      )}
       {assigning && <AssignDialog referral={referral} onClose={() => setAssigning(false)} />}
-    </Card>
+    </div>
   )
 }
 
@@ -65,16 +46,20 @@ function AssignDialog({ referral, onClose }: { referral: ReferralDetail; onClose
   // (admins have USER_VIEW). If that call fails, show everyone and let the server decide.
   const users = useUsers('OFFICER')
   const inactive = new Set(users.data?.filter((u) => !u.active).map((u) => u.id))
-  const officers = (assignments.data?.find((a) => a.village.id === referral.village?.id)?.officers ?? []).filter(
-    (o) => !inactive.has(o.id),
-  )
+  const officers = (assignments.data?.find((a) => a.village.id === referral.village?.id)?.officers ?? []).filter((o) => !inactive.has(o.id))
   const [officerId, setOfficerId] = useState(referral.assignedOfficer ? String(referral.assignedOfficer.id) : '')
   const [remarks, setRemarks] = useState('')
   const unchanged = officerId === (referral.assignedOfficer ? String(referral.assignedOfficer.id) : '')
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
-    assign.mutate({ officerId: officerId ? Number(officerId) : null, remarks: remarks.trim() || undefined }, { onSuccess: onClose })
+    assign.mutate(
+      {
+        officerId: officerId ? Number(officerId) : null,
+        remarks: remarks.trim() || undefined,
+      },
+      { onSuccess: onClose },
+    )
   }
 
   return (
@@ -101,8 +86,12 @@ function AssignDialog({ referral, onClose }: { referral: ReferralDetail; onClose
                 </option>
               ))}
             </NativeSelect>
-            {!assignments.isLoading && !users.isLoading && officers.length === 0 && (
-              <p className="text-xs text-muted-foreground">{t.actions.noOfficer}</p>
+            {assignments.isError ? (
+              <ErrorState error={assignments.error} onRetry={() => void assignments.refetch()} retrying={assignments.isFetching} />
+            ) : (
+              !assignments.isLoading &&
+              !users.isLoading &&
+              officers.length === 0 && <p className="text-xs text-muted-foreground">{t.actions.noOfficer}</p>
             )}
           </div>
           <div className="space-y-1.5">
@@ -123,7 +112,8 @@ function AssignDialog({ referral, onClose }: { referral: ReferralDetail; onClose
   )
 }
 
-function CommentForm({ referralId }: { referralId: number }) {
+/** Adds a comment to the referral's history; sits under the timeline, where the comment will appear. */
+export function CommentForm({ referralId }: { referralId: number }) {
   const { t } = useI18n()
   const comment = useCommentReferral(referralId)
   const [remarks, setRemarks] = useState('')
@@ -135,9 +125,7 @@ function CommentForm({ referralId }: { referralId: number }) {
 
   return (
     <form className="space-y-2" onSubmit={onSubmit}>
-      <Label htmlFor="comment" className="text-xs font-medium uppercase text-muted-foreground">
-        {t.actions.comment}
-      </Label>
+      <Label htmlFor="comment">{t.actions.comment}</Label>
       <Textarea
         id="comment"
         maxLength={REMARKS_MAX}
@@ -145,9 +133,14 @@ function CommentForm({ referralId }: { referralId: number }) {
         value={remarks}
         onChange={(e) => setRemarks(e.target.value)}
       />
-      <Button type="submit" size="sm" variant="secondary" disabled={!remarks.trim() || comment.isPending}>
-        <MessageSquarePlus /> {comment.isPending ? t.actions.adding : t.actions.addComment}
-      </Button>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
+          {remarks.length > REMARKS_MAX * 0.8 ? `${remarks.length} / ${REMARKS_MAX}` : null}
+        </span>
+        <Button type="submit" size="sm" disabled={!remarks.trim() || comment.isPending}>
+          <MessageSquarePlus /> {comment.isPending ? t.actions.adding : t.actions.addComment}
+        </Button>
+      </div>
     </form>
   )
 }

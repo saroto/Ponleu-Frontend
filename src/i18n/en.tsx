@@ -36,6 +36,8 @@ export const en = {
     next: 'Next',
     range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
     page: (page: number, pages: number) => `Page ${page} / ${pages}`,
+    retry: 'Try again',
+    errorTitle: "Couldn't load this",
   },
 
   brand: { tagline: 'Referral engine' },
@@ -71,12 +73,14 @@ export const en = {
   },
 
   shell: {
+    noAccessTitle: 'Access restricted',
     noAccess: "You don't have access to this page.",
     crashTitle: 'Something went wrong on this page',
     crashBody: 'Your other work is safe. Reload to try again, or go back to the previous page.',
     goBack: 'Go back',
     reload: 'Reload',
     notFound: 'Page not found.',
+    notFoundBody: "The page you're looking for doesn't exist or has moved.",
     toDashboard: 'Go to the dashboard',
   },
 
@@ -103,6 +107,7 @@ export const en = {
   },
 
   geography: {
+    desc: 'Browse the provinces, districts and communes Ponleu works with.',
     provinces: 'Provinces',
     districts: 'Districts',
     communes: 'Communes',
@@ -132,6 +137,7 @@ export const en = {
     latest: 'Latest referrals',
     noReferrals: 'No referrals yet. Trigger a data source sync.',
     noReferralsOfficer: 'No referrals yet.',
+    noOpen: 'No open referrals right now.',
     breakdown: 'Open by priority and type',
     needsStats: () => (
       <>
@@ -185,6 +191,7 @@ export const en = {
     decidedBy: (rule: string, version: number) => `Decided by rule ${rule} v${version}`,
     linkedEvents: (n: number) => `Linked events (${n})`,
     noEvents: 'No linked events.',
+    noHistory: 'No history recorded yet.',
     eventDate: 'Event date',
     source: 'Source',
     channel: 'Channel',
@@ -299,6 +306,9 @@ export const en = {
     newUser: 'New user',
     allRoles: 'All roles',
     none: 'No users.',
+    searchPlaceholder: 'Search by name or username',
+    noMatch: 'No users match your search.',
+    count: (n: number) => `${n} ${plural(n, 'user', 'users')}`,
     col: { name: 'Name', username: 'Username', role: 'Role', status: 'Status', created: 'Created' },
     fullName: 'Full name',
     username: 'Username',
@@ -351,6 +361,7 @@ export const en = {
     desc: 'Systems Ponleu pulls returnee and household data from. Refreshes every 10s.',
     none: 'No data sources configured.',
     failing: 'Failing',
+    healthy: 'Healthy',
     every: (min: number) => ` · every ${min} min`,
     syncNow: 'Sync now',
     noStreams: 'No sync streams.',
@@ -383,6 +394,7 @@ export const en = {
     everyResource: 'Every resource',
     everyOutcome: 'Every outcome',
     none: 'No audit entries match these filters.',
+    empty: 'No activity has been recorded yet.',
     anonymous: 'Anonymous',
     col: { when: 'When', user: 'User', action: 'Action', resource: 'Resource', location: 'Location', outcome: 'Outcome' },
   },
@@ -403,10 +415,45 @@ export const en = {
     jobRequeued: (id: number) => `Job #${id} queued again`,
   },
 
+  /** Loading, empty and failure states shared by every page. Titles per ErrorKind (src/lib/errors.ts). */
+  state: {
+    loading: 'Loading…',
+    offline: { title: "You're offline", body: "Check your connection. This page reloads its data as soon as you're back online." },
+    network: { title: "Can't reach the server", body: 'The server may be down, or your network blocked the request. Try again in a moment.' },
+    timeout: { title: 'The server is taking too long', body: "It didn't answer in time. Try again; if it keeps happening, the server may be overloaded." },
+    unauthorized: { title: 'Your session has ended', body: 'Sign in again to continue where you left off.' },
+    forbidden: { title: "You don't have access", body: "Your account isn't allowed to see this. Ask an administrator if you need it." },
+    notFound: { title: 'Not found', body: 'It may have been removed, or the link is wrong.' },
+    conflict: { title: 'Someone else changed this', body: 'Reload to see the latest version, then try again.' },
+    validation: { title: "The request wasn't accepted", body: 'Check the values and try again.' },
+    rateLimited: { title: 'Too many requests', body: 'Wait a moment, then try again.' },
+    unavailable: { title: 'Service temporarily unavailable', body: 'Ponleu is restarting or under maintenance. Try again in a minute.' },
+    server: { title: 'The server had a problem', body: "It's not something you did. Try again; if it keeps happening, report it with the reference below." },
+    unknown: { title: 'Something went wrong', body: 'Reload the page and try again.' },
+    retry: 'Try again',
+    retrying: 'Retrying…',
+    retryIn: (s: number) => `Try again in ${s}s`,
+    reload: 'Reload page',
+    signIn: 'Sign in again',
+    reference: 'Reference',
+    copy: 'Copy reference',
+    copied: 'Copied',
+    staleTitle: "Couldn't refresh",
+    staleBody: (when: string) => `Showing data from ${when}.`,
+    offlineBanner: "You're offline. You can keep reading, but changes can't be saved until you reconnect.",
+    backOnline: 'Back online',
+    sessionExpired: 'Your session has expired. Please sign in again.',
+    pageEmpty: 'There is nothing on this page any more.',
+    firstPage: 'Go to the first page',
+  },
+
   /** API error codes (ApiEnvelope.code). Unknown codes fall back to the server's message. */
   errors: {
     generic: 'Something went wrong',
     network: "Can't reach the server. Check your connection and try again.",
+    offline: "You're offline. Reconnect and try again.",
+    timeout: 'The server took too long to answer. Try again.',
+    rateLimited: 'Too many requests. Wait a moment, then try again.',
     fileLoad: 'Could not load file',
     VALIDATION_FAILED: 'Some fields are not valid',
     UNAUTHENTICATED: 'Please sign in again',
@@ -440,7 +487,7 @@ export const en = {
     FILE_TOO_LARGE: 'The file is too large',
     UNSUPPORTED_MEDIA_TYPE: 'Only JPEG, PNG or WebP images are accepted',
     INTERNAL_ERROR: 'Unexpected server error. Try again in a moment.',
-  } as Record<string, string> & { generic: string; network: string; fileLoad: string },
+  } as Record<string, string> & { generic: string; network: string; offline: string; timeout: string; rateLimited: string; fileLoad: string },
 
   // ---- enum labels ----------------------------------------------------------
   status: {

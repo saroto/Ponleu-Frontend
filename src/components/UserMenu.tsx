@@ -11,17 +11,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { initials } from '@/components/common'
 import { useI18n } from '@/i18n'
 import { useAuth } from '@/hook/auth'
 
-/** "Chea Sovann" -> "CS". */
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join('')
 
 /** Signed-in user in the navbar: avatar, name and role; the menu holds account details and Log out. */
 export function UserMenu() {
@@ -37,7 +30,7 @@ export function UserMenu() {
         aria-label={fullName}
       >
         <Avatar size="sm">
-          <AvatarFallback className="text-[0.65rem] font-medium">{initials(fullName)}</AvatarFallback>
+          <AvatarFallback className="bg-brand text-[0.65rem] font-semibold text-brand-foreground">{initials(fullName)}</AvatarFallback>
         </Avatar>
         <span className="hidden max-w-40 flex-col items-start text-left leading-tight sm:flex">
           <span className="truncate text-sm font-medium">{fullName}</span>

@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo } from 'react'
 import { CancelledError, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { i18n } from '@/i18n'
 import { refreshSession, tokens } from '@/lib/api'
 import { authService } from '@/service/auth.service'
 import type { AuthLoginRequest, Permission, UserDetailResponse } from '@/types/auth'
@@ -51,7 +53,16 @@ export function useAuthSession(): AuthContextValue {
     }
   }, [queryClient])
 
-  useEffect(() => tokens.onExpired(clearSession), [clearSession])
+  // A request got 401 and the refresh failed: the session is over. Say so (once, however many
+  // requests were in flight), then clear it; AuthRedirect sends the user to /login?from=here.
+  useEffect(
+    () =>
+      tokens.onExpired(() => {
+        toast.warning(i18n().t.state.sessionExpired, { id: 'session-expired' })
+        clearSession()
+      }),
+    [clearSession],
+  )
 
   const { mutateAsync: signIn, reset: resetLogin, isPending: isLoggingIn } = useMutation({
     scope: mutationScope,

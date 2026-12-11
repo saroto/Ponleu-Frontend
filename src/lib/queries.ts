@@ -22,7 +22,9 @@ import type {
 } from '@/types/referral-workflow'
 import { REFERRAL_STATUSES, type ReferralDetail, type ReferralSummary } from '@/types/referrals'
 import type { SourceStatus, SyncTriggered } from '@/types/sources'
-import { api, ApiError, errorMessage } from './api'
+import { api, ApiError } from './api'
+import { classifyError } from './errors'
+import { notifyError } from './notify'
 
 // ---- geography (static reference data, cache forever) ----------------------
 const forever = { staleTime: Infinity, gcTime: Infinity }
@@ -116,7 +118,7 @@ function useReferralMutation<V>(fn: (vars: V) => Promise<ReferralDetail>, succes
       qc.invalidateQueries({ queryKey: ['audit'] })
     },
     onError: (err) => {
-      toast.error(errorMessage(err))
+      notifyError(err)
       // A failed write may still have changed something (e.g. 2 of 3 photos uploaded, or someone
       // else moved the referral first): refetch so the page shows what the server has.
       qc.invalidateQueries({ queryKey: ['referral'] })
@@ -173,8 +175,8 @@ export const useEvidenceBlob = (referralId: number, evidenceId: number) =>
 export const useUsers = (role?: Role) =>
   useQuery({ queryKey: ['users', role ?? 'all'], queryFn: () => api.get<UserResponse[]>('/admin/users', { role }) })
 
-export const useUser = (id: number) =>
-  useQuery({ queryKey: ['user', id], queryFn: () => api.get<UserDetailResponse>(`/admin/users/${id}`) })
+export const useUser = (id: number, { enabled = true }: { enabled?: boolean } = {}) =>
+  useQuery({ queryKey: ['user', id], queryFn: () => api.get<UserDetailResponse>(`/admin/users/${id}`), enabled })
 
 export const useVillageAssignments = (communeCode?: string) =>
   useQuery({
@@ -183,8 +185,11 @@ export const useVillageAssignments = (communeCode?: string) =>
     enabled: !!communeCode,
   })
 
-/** Shared mutation plumbing: toast on success/error and refresh the user data. */
-function useUserMutation<V, R = unknown>(fn: (vars: V) => Promise<R>, success: ToastText) {
+/**
+ * Shared mutation plumbing: toast on success/error and refresh the user data.
+ * `inlineErrors`: the form shows the error itself (field messages), so no toast.
+ */
+function useUserMutation<V, R = unknown>(fn: (vars: V) => Promise<R>, success: ToastText, { inlineErrors = false } = {}) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
@@ -194,12 +199,24 @@ function useUserMutation<V, R = unknown>(fn: (vars: V) => Promise<R>, success: T
       qc.invalidateQueries({ queryKey: ['user'] })
       qc.invalidateQueries({ queryKey: ['village-assignments'] })
     },
-    onError: (err) => toast.error(errorMessage(err)),
+    onError: (err) => {
+      if (!inlineErrors) notifyError(err)
+      // 404 (user deleted) or 409 (changed by someone else): reload, so the page shows the truth;
+      // on the user detail page a 404 turns into its "Not found" page.
+      const kind = classifyError(err)
+      if (kind === 'notFound' || kind === 'conflict') {
+        qc.invalidateQueries({ queryKey: ['users'] })
+        qc.invalidateQueries({ queryKey: ['user'] })
+        qc.invalidateQueries({ queryKey: ['village-assignments'] })
+      }
+    },
   })
 }
 
 export const useCreateUser = () =>
-  useUserMutation((body: CreateUserRequest) => api.post<UserResponse>('/admin/users', body), (t) => t.toast.userCreated)
+  useUserMutation((body: CreateUserRequest) => api.post<UserResponse>('/admin/users', body), (t) => t.toast.userCreated, {
+    inlineErrors: true,
+  })
 
 export const useSetUserActive = () =>
   useUserMutation(
@@ -240,7 +257,7 @@ export const useSyncSource = () => {
       qc.invalidateQueries({ queryKey: ['sources'] })
       qc.invalidateQueries({ queryKey: ['jobs'] })
     },
-    onError: (err) => toast.error(errorMessage(err)),
+    onError: (err) => notifyError(err),
   })
 }
 
@@ -259,7 +276,7 @@ export const useRetryJob = () => {
       notify((t) => t.toast.jobRequeued(job.id))
       qc.invalidateQueries({ queryKey: ['jobs'] })
     },
-    onError: (err) => toast.error(errorMessage(err)),
+    onError: (err) => notifyError(err),
   })
 }
 

@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Info, MapPin, UserX, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, House, Info, MapPin, SearchX, UserX, X } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { rememberListUrl, useSearchParamsState } from '@/lib/navigation'
-import { EmptyState, ErrorState, NativeSelect, PageHeader, Pagination, StatusBadge } from '@/components/common'
+import { EmptyState, NativeSelect, PageHeader, Pagination, StatusBadge } from '@/components/common'
+import { QueryState, TableSkeleton } from '@/components/states'
 import { LocationPicker } from '@/components/LocationPicker'
 import { StatusChangeDialog } from '@/components/referrals/StatusChangeDialog'
 import {
@@ -17,7 +18,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAuth } from '@/hook/auth'
 import { useI18n, useNow } from '@/i18n'
@@ -43,7 +43,7 @@ export function ReferralsPage() {
   const page = Number(params.get('page') ?? 0)
   const filtered = !!(status || provinceCode || districtCode || communeCode)
 
-  const { data, isLoading, error, isFetching } = useReferrals({
+  const referrals = useReferrals({
     status,
     districtCode,
     communeCode,
@@ -92,6 +92,7 @@ export function ReferralsPage() {
     <>
       <PageHeader
         title={t.referrals.title}
+        icon={ClipboardList}
         description={can('PERSON_DATA_VIEW') ? t.referrals.descOfficer : t.referrals.descAdmin}
       />
 
@@ -114,18 +115,23 @@ export function ReferralsPage() {
       )}
 
       {/* Location filter, result count and the refresh indicator. */}
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
-          <MapPin className="size-4" />
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground">
+          <MapPin className="size-4" aria-hidden />
           {t.referrals.whereLabel}
         </span>
         {can('REFERRAL_VIEW_ALL') ? (
           <LocationPicker
+            className="grid min-w-0 flex-1 gap-2 sm:max-w-2xl sm:grid-cols-3"
             value={{ provinceCode, districtCode, communeCode }}
             onChange={(v) => update({ province: v.provinceCode, district: v.districtCode, commune: v.communeCode })}
           />
         ) : (
-          <NativeSelect className="w-full sm:w-auto" value={communeCode ?? ''} onChange={(e) => update({ commune: e.target.value || undefined })}>
+          <NativeSelect
+            className="w-full sm:w-auto sm:max-w-sm sm:min-w-64"
+            value={communeCode ?? ''}
+            onChange={(e) => update({ commune: e.target.value || undefined })}
+          >
             <option value="">{t.referrals.allMyCommunes}</option>
             {officerCommunes.map(([code, label]) => (
               <option key={code} value={code}>
@@ -134,67 +140,96 @@ export function ReferralsPage() {
             ))}
           </NativeSelect>
         )}
-        {filtered && (
-          <Button variant="ghost" size="sm" onClick={clearFilters}>
-            <X /> {t.referrals.clearFilters}
-          </Button>
-        )}
-        <span className="ml-auto text-sm text-muted-foreground tabular-nums">
-          {isFetching && !isLoading ? t.common.updating : data ? t.referrals.count(data.totalItems) : null}
-        </span>
+        <div className="flex items-center justify-between gap-3 sm:ml-auto sm:shrink-0">
+          {filtered ? (
+            <Button variant="ghost" size="sm" onClick={clearFilters} className="-ml-2 sm:ml-0">
+              <X /> {t.referrals.clearFilters}
+            </Button>
+          ) : (
+            <span />
+          )}
+          <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums" aria-live="polite">
+            {referrals.isFetching && !referrals.isPending
+              ? t.common.updating
+              : referrals.data
+                ? t.referrals.count(referrals.data.totalItems)
+                : null}
+          </span>
+        </div>
       </div>
 
-      {error ? (
-        <ErrorState error={error} />
-      ) : isLoading ? (
-        <Skeleton className="h-96" />
-      ) : data && data.items.length === 0 ? (
-        <EmptyState>
-          <p>{t.referrals.noMatch}</p>
-          {filtered && (
-            <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
-              {t.referrals.clearFilters}
-            </Button>
-          )}
-        </EmptyState>
-      ) : (
-        <>
-          {/* Narrow spaces: one card per referral, everything visible without sideways scrolling. */}
-          <div className="@container">
-          <ul className="grid gap-2 @xl:grid-cols-2 @4xl:hidden">
-            {data?.items.map((r) => (
-              <ReferralCard key={r.id} referral={r} onOpen={() => open(r)} {...rowProps} />
-            ))}
-          </ul>
-          <div className="hidden overflow-hidden rounded-xl border bg-background @4xl:block">
-            <Table>
-              <TableHeader className="bg-muted/40">
-                <TableRow>
-                  <TableHead className="pl-5">{t.referrals.col.referral}</TableHead>
-                  <TableHead>{t.referrals.col.location}</TableHead>
-                  <TableHead>{t.referrals.col.priority}</TableHead>
-                  <TableHead>{t.referrals.col.status}</TableHead>
-                  <TableHead>{t.referrals.col.assignedTo}</TableHead>
-                  <TableHead>{t.referrals.col.created}</TableHead>
-                  <TableHead className="pr-4">
-                    <span className="sr-only">{t.referrals.actions}</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data?.items.map((r) => (
-                  <ReferralRow key={r.id} referral={r} onOpen={() => open(r)} {...rowProps} />
+      <QueryState
+        query={referrals}
+        loading={<TableSkeleton rows={8} columns={6} />}
+        isEmpty={(d) => d.items.length === 0}
+        empty={
+          page > 0 ? (
+            <EmptyState
+              icon={ClipboardList}
+              action={
+                <Button variant="outline" size="sm" onClick={() => update({ page: undefined })}>
+                  {t.state.firstPage}
+                </Button>
+              }
+            >
+              {t.state.pageEmpty}
+            </EmptyState>
+          ) : filtered ? (
+            <EmptyState
+              icon={SearchX}
+              action={
+                <Button variant="outline" size="sm" onClick={clearFilters}>
+                  {t.referrals.clearFilters}
+                </Button>
+              }
+            >
+              {t.referrals.noMatch}
+            </EmptyState>
+          ) : (
+            <EmptyState icon={ClipboardList}>
+              {can('REFERRAL_VIEW_ALL') ? t.dashboard.noReferrals : t.dashboard.noReferralsOfficer}
+            </EmptyState>
+          )
+        }
+      >
+        {(data) => (
+          <>
+            {/* Narrow spaces: one card per referral, everything visible without sideways scrolling. */}
+            <div className="@container">
+              <ul className="grid gap-2 @xl:grid-cols-2 @4xl:hidden">
+                {data.items.map((r) => (
+                  <ReferralCard key={r.id} referral={r} onOpen={() => open(r)} {...rowProps} />
                 ))}
-              </TableBody>
-            </Table>
-          </div>
-          </div>
-        </>
-      )}
-
-      {data && data.totalItems > PAGE_SIZE && (
-        <Pagination page={page} size={PAGE_SIZE} total={data.totalItems} onPage={(p) => update({ page: String(p) })} />
-      )}
+              </ul>
+              <div className="hidden overflow-hidden rounded-xl border bg-card shadow-xs @4xl:block">
+                <Table>
+                  <TableHeader className="bg-muted/40">
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="pl-5">{t.referrals.col.referral}</TableHead>
+                      <TableHead>{t.referrals.col.location}</TableHead>
+                      <TableHead>{t.referrals.col.priority}</TableHead>
+                      <TableHead>{t.referrals.col.status}</TableHead>
+                      <TableHead>{t.referrals.col.assignedTo}</TableHead>
+                      <TableHead>{t.referrals.col.created}</TableHead>
+                      <TableHead className="pr-4">
+                        <span className="sr-only">{t.referrals.actions}</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.items.map((r) => (
+                      <ReferralRow key={r.id} referral={r} onOpen={() => open(r)} {...rowProps} />
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+            {data.totalItems > PAGE_SIZE && (
+              <Pagination page={page} size={PAGE_SIZE} total={data.totalItems} onPage={(p) => update({ page: String(p) })} />
+            )}
+          </>
+        )}
+      </QueryState>
 
       {moving && <StatusChangeDialog referral={moving.referral} target={moving.target} onClose={() => setMoving(null)} />}
     </>
@@ -230,13 +265,19 @@ function ReferralTitle({ referral: r }: { referral: ReferralSummary }) {
       <Link
         href={paths.referral(r.id)}
         onClick={(e) => e.stopPropagation()}
-        className="font-medium hover:underline focus-visible:underline focus-visible:outline-none"
+        className="touch-target font-medium hover:underline focus-visible:underline focus-visible:outline-none"
       >
         {label(t.referralType, r.type)}
       </Link>
-      <div className="mt-0.5 font-mono text-xs text-muted-foreground">
-        {r.referralNumber}
-        {r.householdReference && <> · {t.referrals.col.household} {r.householdReference}</>}
+      <div className="mt-0.5 flex items-center gap-2 font-mono text-xs whitespace-nowrap text-muted-foreground">
+        <span>{r.referralNumber}</span>
+        {r.householdReference && (
+          <span className="inline-flex items-center gap-1" title={t.referrals.col.household}>
+            <House className="size-3" aria-hidden />
+            <span className="sr-only">{t.referrals.col.household}</span>
+            {r.householdReference}
+          </span>
+        )}
       </div>
     </div>
   )
@@ -259,9 +300,9 @@ function ReferralRow({ referral: r, meId, onOpen, statusAction }: RowProps) {
       <TableCell className="py-3 pl-5 whitespace-normal">
         <ReferralTitle referral={r} />
       </TableCell>
-      <TableCell className="whitespace-normal">
-        <div>{area(r.village ?? r.location.commune)}</div>
-        <div className="text-xs text-muted-foreground">
+      <TableCell className="max-w-56">
+        <div className="truncate">{area(r.village ?? r.location.commune)}</div>
+        <div className="truncate text-xs text-muted-foreground" title={`${area(r.location.district)}, ${area(r.location.province)}`}>
           {area(r.location.district)}, {area(r.location.province)}
         </div>
       </TableCell>
@@ -294,7 +335,10 @@ function ReferralCard({ referral: r, meId, onOpen, statusAction }: RowProps) {
   const { area } = useI18n()
   return (
     <li
-      className={cn('cursor-pointer space-y-2.5 rounded-xl border bg-background p-3.5 text-sm', PRIORITY_EDGE[r.priority])}
+      className={cn(
+        'cursor-pointer space-y-2.5 rounded-xl border bg-card p-3.5 text-sm shadow-xs transition-colors hover:border-foreground/20',
+        PRIORITY_EDGE[r.priority],
+      )}
       onClick={onOpen}
     >
       <div className="flex items-start justify-between gap-2">
@@ -369,6 +413,7 @@ function Age({ iso }: { iso: string }) {
 /**
  * One tab per status with its count for the current location filter; doubles as the status filter.
  * Grouped into open and closed, in workflow order, so the bar reads as the referral's journey.
+ * Always one line: it scrolls sideways on narrow screens instead of wrapping.
  */
 function StatusTabs({
   active,
@@ -390,7 +435,7 @@ function StatusTabs({
       aria-selected={active === key}
       onClick={() => onSelect(key)}
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm whitespace-nowrap outline-none transition-colors',
+        'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-sm whitespace-nowrap outline-none transition-colors',
         'focus-visible:ring-[3px] focus-visible:ring-ring/50',
         active === key
           ? 'bg-background font-medium text-foreground shadow-sm ring-1 ring-foreground/10'
@@ -408,38 +453,88 @@ function StatusTabs({
       {label}
       <span
         className={cn(
-          'min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums',
-          active === key ? 'bg-brand text-brand-foreground' : count ? 'bg-foreground/10' : 'text-muted-foreground',
+          'rounded-full text-center text-xs tabular-nums',
+          // Only counts with work get a pill; zeros are plain text, which also keeps the bar short.
+          active === key ? 'min-w-5 bg-brand px-1.5 text-brand-foreground' : count ? 'min-w-5 bg-foreground/10 px-1.5' : 'text-muted-foreground',
         )}
       >
         {count ?? '·'}
       </span>
     </button>
   )
-  const divider = <span className="mx-1.5 hidden h-5 w-px shrink-0 bg-foreground/15 xl:block" aria-hidden />
+  const divider = <span className="mx-1 h-5 w-px shrink-0 bg-foreground/15" aria-hidden />
   const group = (label: string) => (
-    <span className="hidden shrink-0 pr-1 pl-1 text-xs font-medium text-muted-foreground sm:inline" aria-hidden>
+    <span className="shrink-0 px-1 text-xs font-medium whitespace-nowrap text-muted-foreground" aria-hidden>
       {label}
     </span>
   )
-  return (
-    <div
-      role="tablist"
-      aria-label={t.referrals.filterByStatus}
-      className="mb-3 flex flex-wrap items-center gap-0.5 rounded-xl bg-muted p-1"
+
+  // One line that scrolls sideways when it doesn't fit, with a fade and an arrow on each side that has
+  // more statuses hidden. The selected status is kept in view (e.g. when opened from a link).
+  const scroller = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState({ before: false, after: false })
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const measure = () =>
+      setMore({ before: el.scrollLeft > 1, after: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 })
+    // Watch the tabs too: their width changes without the bar resizing (web font loading, language
+    // switch, counts arriving). Observing also measures once.
+    const resize = new ResizeObserver(measure)
+    resize.observe(el)
+    for (const child of el.children) resize.observe(child)
+    el.addEventListener('scroll', measure, { passive: true })
+    return () => {
+      resize.disconnect()
+      el.removeEventListener('scroll', measure)
+    }
+  }, [])
+  useEffect(() => {
+    const el = scroller.current
+    const selected = el?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!el || !selected) return
+    const start = selected.offsetLeft - 32
+    const end = selected.offsetLeft + selected.offsetWidth + 32
+    if (start < el.scrollLeft) el.scrollTo({ left: start })
+    else if (end > el.scrollLeft + el.clientWidth) el.scrollTo({ left: end - el.clientWidth })
+  }, [active])
+  const page = (dir: 1 | -1) => scroller.current?.scrollBy({ left: dir * scroller.current.clientWidth * 0.7, behavior: 'smooth' })
+  // Mouse users get arrows; keyboard users reach every tab with Tab, touch users swipe.
+  const arrow = (dir: 1 | -1, show: boolean) => (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-hidden
+      onClick={() => page(dir)}
+      className={cn(
+        'absolute inset-y-1 z-10 flex w-10 items-center text-muted-foreground transition-opacity hover:text-foreground',
+        dir === -1
+          ? 'left-1 justify-start bg-linear-to-r from-muted from-40% to-transparent pl-1'
+          : 'right-1 justify-end bg-linear-to-l from-muted from-40% to-transparent pr-1',
+        show ? 'opacity-100' : 'pointer-events-none opacity-0',
+      )}
     >
-      {tab(undefined, t.referrals.all, total)}
-      {/* Each group wraps as a whole on narrow desktops, so no status ends up alone on a line. */}
-      <span role="presentation" className="contents xl:flex xl:shrink-0 xl:items-center xl:gap-0.5">
+      {dir === -1 ? <ChevronLeft className="size-4" /> : <ChevronRight className="size-4" />}
+    </button>
+  )
+  return (
+    <div className="relative mb-3 rounded-xl bg-muted p-1">
+      {arrow(-1, more.before)}
+      <div
+        ref={scroller}
+        role="tablist"
+        aria-label={t.referrals.filterByStatus}
+        className="scrollbar-none relative flex items-center gap-0.5 overflow-x-auto"
+      >
+        {tab(undefined, t.referrals.all, total)}
         {divider}
         {group(t.referrals.openGroup)}
         {OPEN_STATUSES.map((s) => tab(s, t.status[s], counts?.[s]))}
-      </span>
-      <span role="presentation" className="contents xl:flex xl:shrink-0 xl:items-center xl:gap-0.5">
         {divider}
         {group(t.referrals.closedGroup)}
         {CLOSED_STATUSES.map((s) => tab(s, t.status[s], counts?.[s]))}
-      </span>
+      </div>
+      {arrow(1, more.after)}
     </div>
   )
 }

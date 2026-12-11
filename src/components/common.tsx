@@ -1,9 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Inbox, type LucideIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
-import { errorMessage } from '@/lib/api'
 import { PRIORITY_STYLE, STATUS_STYLE } from '@/lib/format'
 import type { Priority, ReferralStatus } from '@/types/referrals'
 import { cn } from '@/lib/utils'
@@ -57,39 +56,116 @@ export function DocumentTitle({ title }: { title?: string }) {
 
 export function PageHeader({
   title,
-  tabTitle = title,
+  tabTitle,
   description,
   actions,
+  icon: Icon,
+  eyebrow,
 }: {
-  title: string
+  title: ReactNode
   /** Browser tab title, when it should differ from the heading. */
   tabTitle?: string
   description?: ReactNode
   actions?: ReactNode
+  /** Optional icon tile left of the title. */
+  icon?: LucideIcon
+  /** Small line above the title (section name, breadcrumb). */
+  eyebrow?: ReactNode
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <DocumentTitle title={tabTitle} />
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 md:mb-8">
+      <DocumentTitle title={tabTitle ?? (typeof title === 'string' ? title : undefined)} />
+      <div className="flex min-w-0 items-start gap-3.5">
+        {Icon && (
+          <span className="mt-0.5 hidden size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand ring-1 ring-brand/15 sm:grid">
+            <Icon className="size-5" aria-hidden />
+          </span>
+        )}
+        <div className="min-w-0">
+          {eyebrow && <div className="mb-1 text-xs font-medium text-muted-foreground">{eyebrow}</div>}
+          <h1 className="text-2xl font-semibold tracking-tight text-balance md:text-[1.65rem]">{title}</h1>
+          {description && <div className="mt-1 max-w-2xl text-sm text-pretty text-muted-foreground">{description}</div>}
+        </div>
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   )
 }
 
-export function ErrorState({ error }: { error: unknown }) {
-  useI18n() // re-render on language change: errorMessage() reads the active language
+/** Bordered surface for tables and lists, so every list page has the same frame. */
+export function Surface({ className, ...props }: ComponentProps<'div'>) {
+  return <div className={cn('overflow-hidden rounded-xl border bg-card shadow-xs', className)} {...props} />
+}
+
+/** Row of filters above a list: wraps on small screens, result count on the right. */
+export function Toolbar({ className, ...props }: ComponentProps<'div'>) {
+  return <div className={cn('mb-4 flex flex-wrap items-center gap-2', className)} {...props} />
+}
+
+/** "Chea Sovann" -> "CS". */
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toUpperCase())
+    .join('')
+
+/** Round initials avatar; `tone="brand"` for the signed-in user. */
+export function InitialsAvatar({
+  name,
+  className,
+  tone = 'muted',
+}: {
+  name: string
+  className?: string
+  tone?: 'muted' | 'brand'
+}) {
   return (
-    <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-      {errorMessage(error)}
-    </div>
+    <span
+      aria-hidden
+      className={cn(
+        'grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold',
+        tone === 'brand' ? 'bg-brand text-brand-foreground' : 'bg-brand-soft text-brand',
+        className,
+      )}
+    >
+      {initials(name) || '?'}
+    </span>
   )
 }
 
-export function EmptyState({ children }: { children: ReactNode }) {
-  return <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">{children}</div>
+/** Error UI lives with the other loading/failure states; re-exported here for existing imports. */
+export { ErrorState } from '@/components/states'
+
+export function EmptyState({
+  children,
+  icon: Icon = Inbox,
+  title,
+  action,
+  className,
+}: {
+  children?: ReactNode
+  icon?: LucideIcon
+  title?: ReactNode
+  action?: ReactNode
+  className?: string
+}) {
+  return (
+    <div
+      className={cn(
+        'flex flex-col items-center justify-center rounded-xl border border-dashed bg-card/50 px-6 py-12 text-center',
+        className,
+      )}
+    >
+      <span className="mb-3 grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
+        <Icon className="size-5" aria-hidden />
+      </span>
+      {title && <div className="font-medium">{title}</div>}
+      {children && <div className={cn('max-w-sm text-sm text-pretty text-muted-foreground', title && 'mt-1')}>{children}</div>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  )
 }
 
 /** Bilingual name: the active language's spelling first, the other underneath. */
@@ -120,9 +196,9 @@ export function Pagination({
   const from = total === 0 ? 0 : page * size + 1
   const to = Math.min(total, (page + 1) * size)
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4 text-sm text-muted-foreground">
-      <span>{t.common.range(from, to, total)}</span>
-      <div className="flex items-center gap-2">
+    <nav aria-label={t.common.page(page + 1, pages)} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-4 text-sm text-muted-foreground">
+      <span className="tabular-nums">{t.common.range(from, to, total)}</span>
+      <div className="flex items-center gap-2 tabular-nums">
         <Button variant="outline" size="sm" disabled={page === 0} onClick={() => onPage(page - 1)}>
           <ChevronLeft /> {t.common.prev}
         </Button>
@@ -131,6 +207,17 @@ export function Pagination({
           {t.common.next} <ChevronRight />
         </Button>
       </div>
-    </div>
+    </nav>
+  )
+}
+
+/** Green dot for active accounts, grey for deactivated ones. */
+export function ActiveLabel({ active }: { active: boolean }) {
+  const { t } = useI18n()
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap', !active && 'text-muted-foreground')}>
+      <span aria-hidden className={cn('size-2 rounded-full', active ? 'bg-emerald-500 ring-3 ring-emerald-500/15' : 'bg-zinc-400')} />
+      {active ? t.common.active : t.common.inactive}
+    </span>
   )
 }

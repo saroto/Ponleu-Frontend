@@ -37,7 +37,7 @@ function useObjectUrl(blob?: Blob) {
 
 // ---- gallery on the referral detail page -------------------------------------------
 
-export function EvidenceCard({ referral }: { referral: ReferralDetail }) {
+export function EvidenceCard({ referral, className }: { referral: ReferralDetail; className?: string }) {
   const { me, can } = useAuth()
   const { t } = useI18n()
   const evidence = referral.evidence ?? []
@@ -48,9 +48,12 @@ export function EvidenceCard({ referral }: { referral: ReferralDetail }) {
   const full = evidence.length >= EVIDENCE.maxPerReferral
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle>{t.evidence.title(evidence.length)}</CardTitle>
+    <Card className={className}>
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b">
+        <CardTitle className="flex items-center gap-2">
+          <Camera className="size-4 text-brand" aria-hidden />
+          {t.evidence.title(evidence.length)}
+        </CardTitle>
         {editable && (
           <Button size="sm" variant="outline" disabled={full} onClick={() => setUploading(true)}>
             <ImagePlus /> {t.evidence.addPhotos}
@@ -97,15 +100,21 @@ export function EvidenceCard({ referral }: { referral: ReferralDetail }) {
 }
 
 function EvidenceImage({ referralId, evidence, className }: { referralId: number; evidence: EvidenceAttachment; className?: string }) {
+  const { t } = useI18n()
   const { data, isError } = useEvidenceBlob(referralId, evidence.id)
   const url = useObjectUrl(data)
   if (isError)
     return (
-      <div className={`grid place-items-center bg-muted text-muted-foreground ${className ?? ''}`}>
-        <ImageOff className="size-5" />
+      <div
+        role="img"
+        aria-label={t.errors.fileLoad}
+        title={t.errors.fileLoad}
+        className={`grid place-items-center bg-muted text-muted-foreground ${className ?? ''}`}
+      >
+        <ImageOff className="size-5" aria-hidden />
       </div>
     )
-  if (!url) return <div className={`animate-pulse bg-muted ${className ?? ''}`} />
+  if (!url) return <div role="img" aria-label={t.state.loading} aria-busy className={`animate-pulse bg-muted ${className ?? ''}`} />
   // Blob URLs of authenticated photos: next/image's optimizer can't fetch them, and they're already resized.
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={url} alt={evidence.caption ?? evidence.fileName} className={className} />
