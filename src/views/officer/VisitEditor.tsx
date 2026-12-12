@@ -155,12 +155,16 @@ function VisitPhoto({ id, onClose }: { id: string; onClose: () => void }) {
   const url = useObjectUrl(photo.data)
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-[min(72rem,calc(100dvw-2rem))]">
         <DialogHeader><DialogTitle>{t.tasks.photo}</DialogTitle></DialogHeader>
-        {photo.error ? <ErrorState error={photo.error} /> : !url ? <Skeleton className="h-52" /> : (
-          // The photo is served through the authenticated API and displayed from its local blob.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt={t.tasks.photo} className="max-h-[65vh] w-full rounded-lg object-contain" />
+        {photo.error ? <ErrorState error={photo.error} /> : (
+          <div className="h-[min(80dvh,calc(100dvh-7rem))]">
+            {!url ? <Skeleton className="size-full" /> : (
+              // The photo is served through the authenticated API and displayed from its local blob.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={url} alt={t.tasks.photo} className="size-full rounded-lg object-contain" />
+            )}
+          </div>
         )}
       </DialogContent>
     </Dialog>

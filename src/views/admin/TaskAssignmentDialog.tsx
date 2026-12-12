@@ -36,7 +36,7 @@ export function TaskAssignmentDialog({ task, onClose }: { task: TaskDetail; onCl
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose() }}>
-      <DialogContent placement={reassigning ? 'right' : 'center'} className={reassigning ? 'gap-6' : 'gap-5 sm:max-w-lg'}>
+      <DialogContent placement="right" className="gap-6">
         <DialogIconHeading icon={UserRoundPlus}
           title={reassigning ? t.tasks.reassign : t.tasks.assignTitle(task.taskNumber)}
           description={reassigning ? (
@@ -45,7 +45,7 @@ export function TaskAssignmentDialog({ task, onClose }: { task: TaskDetail; onCl
               <span className="mt-1 block">{t.tasks.assignDescription}</span>
             </>
           ) : t.tasks.assignDescription} />
-        <form onSubmit={submit} className={reassigning ? 'flex flex-1 flex-col gap-4' : 'space-y-4'}>
+        <form onSubmit={submit} className="flex flex-1 flex-col gap-4">
           <fieldset disabled={pending} className="space-y-4">
             <div className="space-y-2 rounded-xl border bg-muted/40 p-3">
               <p className="font-semibold">{t.tasks.location}</p>
@@ -73,7 +73,7 @@ export function TaskAssignmentDialog({ task, onClose }: { task: TaskDetail; onCl
           </fieldset>
           {coverage.error && <ErrorState error={coverage.error} />}
           {error && <ErrorState error={error} />}
-          <DialogFooter className={reassigning ? '-mx-5 mt-auto -mb-5 rounded-none px-5' : undefined}>
+          <DialogFooter className="-mx-5 mt-auto -mb-5 rounded-none px-5">
             <Button size="lg" type="button" variant="outline" disabled={pending} onClick={onClose}>{t.common.cancel}</Button>
             <Button size="lg" type="submit" disabled={!selected || pending || coverage.isError}>
               {pending ? t.common.saving : reassigning ? t.tasks.reassign : t.tasks.assign}

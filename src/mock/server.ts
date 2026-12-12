@@ -232,6 +232,7 @@ const ALL_PERMISSIONS: Permission[] = [
   'VILLAGE_ASSIGN',
   'COMMUNE_ASSIGN',
   'DASHBOARD_VIEW',
+  'OWN_STATS_VIEW',
   'EXCHANGE_LOG_VIEW',
   'SOURCE_VIEW',
   'SOURCE_SYNC',
@@ -712,7 +713,7 @@ function scopeOf(userId: number) {
 function taskPermissions(role: Role): LoginPermission[] {
   if (role === 'OFFICER') return ['TASK_VIEW', 'TASK_WORK', 'PERSON_DATA_VIEW', 'OWN_STATS_VIEW']
   const permissions: LoginPermission[] = [
-    'TASK_VIEW', 'TASK_VIEW_ALL', 'TASK_ASSIGN', 'DASHBOARD_VIEW', 'EXCHANGE_LOG_VIEW',
+    'TASK_VIEW', 'TASK_VIEW_ALL', 'TASK_ASSIGN', 'DASHBOARD_VIEW', 'OWN_STATS_VIEW', 'EXCHANGE_LOG_VIEW',
     'USER_VIEW', 'USER_MANAGE', 'COMMUNE_ASSIGN', 'JOB_VIEW', 'JOB_RETRY',
   ]
   if (role === 'SUPER_ADMIN') permissions.push('ROLE_ASSIGN')

@@ -19,7 +19,7 @@ const blankMember: VisitMember = {
   relationshipToHead: null, maritalStatus: null, disability: null, vitalStatus: null,
 }
 const blankSkill: VisitSkill = { code: 'CONSTRUCTION_WORKER', yearsExperience: null, otherText: null, level: null, learnedIn: null, certified: null }
-const blankPreferences: JobPreferences = { wantsWorkAs: [], availableFrom: null, maxTravelKm: null }
+const blankPreferences: JobPreferences = { wantsWorkAs: [], otherOccupation: null, availableFrom: null, maxTravelKm: null }
 const countryCodes: readonly string[] = COUNTRIES.map(({ code }) => code)
 const khmerCountryNames = new Intl.DisplayNames('km', { type: 'region', fallback: 'none' })
 const countryLabels = {
@@ -160,9 +160,9 @@ export function VisitFields({ form, setForm, editable, taskType, nationalIdLocke
       </VisitSection>
 
       <VisitSection title={t.visit.jobPreferences}>
-        <fieldset className="rounded-lg border p-3">
+        <fieldset className="space-y-3 rounded-lg border p-3">
           <legend className="px-1 font-medium">{t.visit.wantsWorkAs}</legend>
-          <p className="mb-3 text-xs text-muted-foreground">{t.visit.preferencesLimit}</p>
+          <p className="text-xs text-muted-foreground">{t.visit.preferencesLimit}</p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {SKILL_CODES.map((code) => {
               const checked = wantsWorkAs.includes(code)
@@ -170,26 +170,30 @@ export function VisitFields({ form, setForm, editable, taskType, nationalIdLocke
                 <label key={code} className="flex items-center gap-2 rounded-md border p-2 text-sm">
                   <input type="checkbox" checked={checked} disabled={!checked && wantsWorkAs.length >= VISIT_LIMITS.preferences}
                     className="accent-brand"
-                    onChange={(event) => updatePreferences({ wantsWorkAs: event.target.checked ? [...wantsWorkAs, code] : wantsWorkAs.filter((value) => value !== code) })} />
+                    onChange={(event) => {
+                      const next = event.target.checked ? [...wantsWorkAs, code] : wantsWorkAs.filter((value) => value !== code)
+                      updatePreferences({ wantsWorkAs: next, otherOccupation: next.includes('OTHER') ? preferences.otherOccupation : null })
+                    }} />
                   {t.visit.values[code]}
                 </label>
               )
             })}
           </div>
+          {wantsWorkAs.includes('OTHER') && (
+            <TextField title={t.visit.otherOccupation} value={preferences.otherOccupation} maxLength={100}
+              onValue={(otherOccupation) => updatePreferences({ otherOccupation })} />
+          )}
         </fieldset>
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField title={t.visit.availableFrom} type="date" value={preferences.availableFrom ?? null}
             onValue={(availableFrom) => updatePreferences({ availableFrom })} />
-          <TextField title={t.visit.maxTravelKm} type="number" min={0} max={VISIT_LIMITS.travelKm} step={1}
-            value={preferences.maxTravelKm?.toString() ?? null}
-            onValue={(value) => updatePreferences({ maxTravelKm: value === null ? null : Number(value) })} />
         </div>
       </VisitSection>
 
       <VisitSection title={t.visit.notes}>
         <div className="space-y-1.5">
           <Label htmlFor="visit-notes" className="sr-only">{t.visit.notes}</Label>
-          <Textarea id="visit-notes" value={notes ?? ''} maxLength={2000} onChange={(event) => setForm({ ...form, notes: event.target.value || null })} />
+          <Textarea id="visit-notes" value={notes ?? ''} maxLength={VISIT_LIMITS.notes} onChange={(event) => setForm({ ...form, notes: event.target.value || null })} />
         </div>
       </VisitSection>
     </>

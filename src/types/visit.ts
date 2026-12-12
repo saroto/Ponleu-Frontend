@@ -18,7 +18,7 @@ export const SKILL_LEVELS = ['BASIC', 'INTERMEDIATE', 'ADVANCED'] as const
 export const RETURN_REASONS = ['JOB_LOSS', 'CONTRACT_ENDED', 'BORDER_CONFLICT', 'DEPORTED', 'FAMILY_REASONS', 'OTHER'] as const
 export type SkillCode = (typeof SKILL_CODES)[number]
 
-export const VISIT_LIMITS = { members: 30, skills: 10, preferences: 5, travelKm: 500, referralReason: 1000, photoBytes: 5 * 1024 * 1024 } as const
+export const VISIT_LIMITS = { members: 30, skills: 10, preferences: 5, notes: 2000, referralReason: 1000, photoBytes: 5 * 1024 * 1024 } as const
 export const VISIT_PHOTO_TYPES = ['image/jpeg', 'image/png'] as const
 
 export interface VisitAddress {
@@ -52,6 +52,7 @@ export interface VisitSkill {
 
 export interface JobPreferences {
   wantsWorkAs: SkillCode[]
+  otherOccupation: string | null
   availableFrom: string | null
   maxTravelKm: number | null
 }

@@ -655,6 +655,7 @@ export const en = {
 
   /** API error codes (ApiEnvelope.code). Unknown codes fall back to the server's message. */
   errors: {
+    VISIT_OTHER_OCCUPATION_NOTES_LIMIT: 'Shorten the visit notes or the other occupation to save the assessment.',
     IDPOOR_REFERRAL_NOT_ALLOWED: 'This household is already registered with IDPoor or is being assessed.',
     ACCOUNT_SUSPENDED: 'Your account is suspended. Ask an administrator to restore it.',
     USER_ALREADY_SUSPENDED: 'This account is already suspended. The user details have been refreshed.',

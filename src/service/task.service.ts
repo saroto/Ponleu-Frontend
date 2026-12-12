@@ -1,7 +1,7 @@
 import { api, ApiError } from '@/lib/api'
 import type { Priority } from '@/types/referrals'
 import type { MatchResult, TaskDetail, TaskListItem, TaskStatus, TaskSummary, TaskType, UnassignedReason } from '@/types/tasks'
-import type { VisitAddress, VisitForm, VisitResponse, VisitTaskAction } from '@/types/visit'
+import { VISIT_LIMITS, type JobPreferences, type VisitAddress, type VisitForm, type VisitResponse, type VisitTaskAction } from '@/types/visit'
 
 export interface TaskFilters {
   status: TaskStatus[]
@@ -30,10 +30,23 @@ export interface TaskAssignment {
 
 const taskPath = (id: string) => `/tasks/${encodeURIComponent(id)}`
 
-function normalizeVisit(visit: VisitResponse): VisitResponse {
+type VisitPayload = Omit<VisitForm, 'jobPreferences'> & {
+  jobPreferences: Omit<JobPreferences, 'otherOccupation'> | null
+}
+type VisitApiResponse = Omit<VisitResponse, 'form'> & { form: VisitPayload }
+
+// Visit notes carry the occupation description because the preferences API stores skill codes.
+const otherOccupationNote = 'Preferred occupation (other): '
+const noteSeparator = '\n\n'
+
+function normalizeVisit(visit: VisitApiResponse): VisitResponse {
   const { form } = visit
-  const { returnee } = form
+  const { returnee, jobPreferences, notes } = form
   const address: (VisitAddress & { addressText?: string | null }) | null = returnee.address
+  const [occupationNote, ...remainingNotes] = notes?.split(noteSeparator) ?? []
+  const otherOccupation = jobPreferences?.wantsWorkAs?.includes('OTHER')
+    && occupationNote?.startsWith(otherOccupationNote) && !occupationNote.includes('\n')
+    ? occupationNote.slice(otherOccupationNote.length).trim() || null : null
   return {
     ...visit,
     form: {
@@ -59,8 +72,9 @@ function normalizeVisit(visit: VisitResponse): VisitResponse {
         learnedIn: skill.learnedIn ?? null,
         certified: skill.certified ?? null,
       })),
-      jobPreferences: form.jobPreferences ?? null,
+      jobPreferences: jobPreferences ? { ...jobPreferences, otherOccupation } : null,
       idpoorReferral: form.idpoorReferral ?? null,
+      notes: otherOccupation ? remainingNotes.join(noteSeparator) || null : notes,
     },
   }
 }
@@ -91,12 +105,25 @@ export const taskService = {
   detail: (id: string) => api.get<TaskDetail>(taskPath(id)),
   assign: (id: string, assignment: TaskAssignment) =>
     api.put<TaskListItem>(`${taskPath(id)}/assignee`, assignment),
-  visit: (id: string) => api.get<VisitResponse>(`${taskPath(id)}/visit`).then(normalizeVisit),
-  saveVisit: (id: string, form: VisitForm) => api.put<VisitResponse>(`${taskPath(id)}/visit`, form).then(normalizeVisit),
+  visit: (id: string) => api.get<VisitApiResponse>(`${taskPath(id)}/visit`).then(normalizeVisit),
+  async saveVisit(id: string, form: VisitForm) {
+    const { jobPreferences, notes } = form
+    let payload: VisitPayload = { ...form, jobPreferences: null }
+    if (jobPreferences) {
+      const { otherOccupation, ...preferences } = jobPreferences
+      const occupation = preferences.wantsWorkAs.includes('OTHER') ? otherOccupation?.trim() : null
+      const savedNotes = occupation ? [`${otherOccupationNote}${occupation}`, notes].filter(Boolean).join(noteSeparator) : notes
+      if (occupation && savedNotes && savedNotes.length > VISIT_LIMITS.notes) {
+        throw new ApiError(400, 'VISIT_OTHER_OCCUPATION_NOTES_LIMIT', 'Shorten the visit notes or the other occupation to save the assessment.')
+      }
+      payload = { ...form, jobPreferences: preferences, notes: savedNotes }
+    }
+    return normalizeVisit(await api.put<VisitApiResponse>(`${taskPath(id)}/visit`, payload))
+  },
   uploadVisitPhoto(id: string, file: File) {
     const form = new FormData()
     form.append('file', file)
-    return api.upload<VisitResponse>(`${taskPath(id)}/visit/photo`, form).then(normalizeVisit)
+    return api.upload<VisitApiResponse>(`${taskPath(id)}/visit/photo`, form).then(normalizeVisit)
   },
   visitPhoto: (id: string) => api.blob(`${taskPath(id)}/visit/photo`),
   work(id: string, { action, ...fields }: VisitTaskAction) {

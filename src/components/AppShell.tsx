@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeftRight, ChartNoAxesColumn, ClipboardCheck, Users, ListRestart, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Send, X } from 'lucide-react'
+import { ArrowLeftRight, ChartNoAxesColumn, ClipboardCheck, Users, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { Fragment, Suspense, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
@@ -18,17 +18,16 @@ import { cn } from '@/lib/utils'
 import type { Permission } from '@/types/auth'
 
 /** Sidebar entries, in order. Paths and permissions come from the access map. */
-const ICONS: Record<Exclude<RouteKey, 'profile'>, typeof Users> = {
+const ICONS: Record<Exclude<RouteKey, 'profile' | 'jobs' | 'submissions'>, typeof Users> = {
   dashboard: LayoutDashboard,
   myTasks: ClipboardCheck,
   myStats: ChartNoAxesColumn,
   tasks: ClipboardCheck,
   users: Users,
-  submissions: Send,
   exchangeLogs: ArrowLeftRight,
-  jobs: ListRestart,
 }
-const NAV = ROUTE_KEYS.filter((key) => key !== 'profile').map((key) => ({ key, ...ROUTES[key], icon: ICONS[key] }))
+const NAV = ROUTE_KEYS.filter((key) => key !== 'profile' && key !== 'jobs' && key !== 'submissions')
+  .map((key) => ({ key, ...ROUTES[key], icon: ICONS[key] }))
 type NavEntry = (typeof NAV)[number]
 
 // Desktop sidebar collapsed to icons: a per-browser preference, so localStorage is the right place.
@@ -60,7 +59,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   // `shell` is the restored profile during a reload too, so the sidebar doesn't blank out.
   const canShow = (permission: Permission) => shell?.permissions.includes(permission) ?? false
-  const items = shell ? NAV.filter(({ key }) => canOpenRoute(canShow, key)) : []
+  const items = shell ? NAV.filter(({ key }) =>
+    (key !== 'myStats' || shell.user.role === 'ADMIN' || shell.user.role === 'SUPER_ADMIN') && canOpenRoute(canShow, key)
+  ) : []
   const collapsed = useSyncExternalStore(subscribeCollapsed, readCollapsed, () => false)
   const [menuOpen, setMenuOpen] = useState(false)
   const home = homePath(canShow)
