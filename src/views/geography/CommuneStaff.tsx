@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, UserRound, Users } from 'lucide-react'
+import { ArrowRight, CircleAlert, UserRound, Users } from 'lucide-react'
 import { BiName, ErrorState, PriorityBadge } from '@/components/common'
+import { TaskStatusBadge } from '@/components/tasks/TaskPageUI'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hook/auth'
@@ -16,13 +17,6 @@ import type { CommuneCoverage } from '@/types/user'
 const OPEN: TaskStatus[] = ['PENDING', 'IN_PROGRESS', 'ON_HOLD']
 /** One page is plenty for a commune; anything beyond it links to the Tasks page. */
 const PER_PAGE = 100
-
-const STATUS_DOT: Record<TaskStatus, string> = {
-  PENDING: 'bg-zinc-400',
-  IN_PROGRESS: 'bg-sky-500',
-  ON_HOLD: 'bg-amber-500',
-  COMPLETED: 'bg-emerald-500',
-}
 
 /**
  * The officers covering one commune (COMMUNE_ASSIGN) and, with TASK_VIEW_ALL, the open tasks
@@ -50,18 +44,17 @@ export function CommuneStaff({ coverage, provinceCode, districtCode }: {
   const tasksUrl = paths.tasks(new URLSearchParams({ provinceCode, districtCode, communeCode, status: OPEN.join(',') }).toString())
 
   return (
-    <section aria-labelledby="commune-staff" className="mt-6 overflow-hidden rounded-2xl border bg-card shadow-sm">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b px-4 py-4 sm:px-5">
-        <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-2.5">
-            <Users aria-hidden="true" className="size-5 shrink-0 text-brand" />
-            <h2 id="commune-staff" className="text-base font-semibold">{t.geography.staffTitle(area(coverage.commune))}</h2>
-          </div>
-          <p className="text-sm text-muted-foreground">{t.geography.staffDescription}</p>
-        </div>
+    <section aria-labelledby="commune-staff" className="shrink-0 space-y-4">
+      <header className="space-y-2">
+        <h2 id="commune-staff" className="flex items-center gap-2 text-base font-semibold">
+          <Users aria-hidden="true" className="size-4 shrink-0 text-brand" />
+          {t.geography.staffTitle(area(coverage.commune))}
+        </h2>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Badge variant="secondary">{t.geography.officers(coverage.officers.length)}</Badge>
-          <Badge variant="secondary">{t.geography.openTasks(coverage.openTasks)}</Badge>
+          <Badge variant={coverage.officers.length === 0 && coverage.openTasks > 0 ? 'destructive' : 'secondary'}>
+            {t.geography.officers(coverage.officers.length)}
+          </Badge>
+          <Badge variant="outline">{t.geography.openTasks(coverage.openTasks)}</Badge>
           {canSeeTasks && (
             <Link href={tasksUrl} className="inline-flex items-center gap-1 rounded-md px-1 font-medium text-brand hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
               {t.geography.viewAllTasks} <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -70,13 +63,16 @@ export function CommuneStaff({ coverage, provinceCode, districtCode }: {
         </div>
       </header>
 
-      {canSeeTasks && tasks.error && <div className="px-4 pt-4 sm:px-5"><ErrorState error={tasks.error} /></div>}
+      {canSeeTasks && tasks.error && <ErrorState error={tasks.error} />}
 
       {coverage.officers.length === 0 && (
-        <p className="px-4 pt-4 text-sm text-muted-foreground sm:px-5">{t.geography.noOfficers}</p>
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
+          <p>{t.geography.noOfficers}</p>
+        </div>
       )}
 
-      <div className="grid gap-4 p-4 sm:px-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3">
         {coverage.officers.map((officer) => (
           <OfficerCard
             key={officer.id}
@@ -94,7 +90,7 @@ export function CommuneStaff({ coverage, provinceCode, districtCode }: {
       </div>
 
       {hidden > 0 && (
-        <p className="border-t bg-muted/25 px-4 py-2 text-xs text-muted-foreground sm:px-5">
+        <p className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
           <Link href={tasksUrl} className="hover:underline">{t.geography.moreTasks(hidden)}</Link>
         </p>
       )}
@@ -115,14 +111,14 @@ function OfficerCard({ name, subtitle, href, openTasks, tasks, loading, muted }:
   const { t } = useI18n()
   const heading = (
     <span className="min-w-0">
-      <span className="block truncate font-medium">{name}</span>
+      <span className="block font-medium wrap-anywhere">{name}</span>
       {subtitle && <span className="block truncate font-mono text-xs text-muted-foreground">{subtitle}</span>}
     </span>
   )
 
   return (
     <article className={cn('flex min-w-0 flex-col rounded-xl border', muted && 'border-dashed bg-muted/30')}>
-      <div className="flex items-center gap-3 border-b px-3 py-2.5">
+      <div className={cn('flex flex-wrap items-center gap-2.5 px-3 py-2.5', tasks && 'border-b')}>
         <span className={cn('grid size-8 shrink-0 place-items-center rounded-full', muted ? 'bg-muted text-muted-foreground' : 'bg-brand-soft text-brand')}>
           <UserRound aria-hidden="true" className="size-4" />
         </span>
@@ -150,12 +146,11 @@ function TaskRow({ task }: { task: TaskListItem }) {
   const { t, label } = useI18n()
   return (
     <li>
-      <Link href={paths.task(task.id)} className="flex items-start gap-2.5 px-3 py-2.5 text-sm transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
-        <span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', STATUS_DOT[task.status])} />
+      <Link href={paths.task(task.id)} className="flex flex-wrap items-start gap-2.5 px-3 py-2.5 text-sm transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-mono text-xs font-medium">{task.taskNumber}</span>
-            <span className="text-xs text-muted-foreground">{label(t.oversight.ticketStatus, task.status)}</span>
+            <span className="font-mono text-xs font-semibold text-brand">{task.taskNumber}</span>
+            <TaskStatusBadge status={task.status} />
           </span>
           <span className="block min-w-0 break-words"><BiName en={task.representative.fullNameEn} kh={task.representative.fullNameKh} /></span>
           <span className="block text-xs text-muted-foreground">{label(t.tasks.types, task.type)}</span>

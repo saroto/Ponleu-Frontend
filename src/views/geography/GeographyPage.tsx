@@ -1,10 +1,12 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { Check, ChevronRight, Layers, Map, MapPin, Search, UserRound, type LucideIcon } from 'lucide-react'
+import { Check, ChevronRight, Layers, Map, MapPin, Search, Users, X, type LucideIcon } from 'lucide-react'
 import { BiName, ErrorState, PageHeader } from '@/components/common'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogIconHeading } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hook/auth'
@@ -17,9 +19,19 @@ import type { CommuneCoverage } from '@/types/user'
 import { CommuneStaff } from './CommuneStaff'
 
 export function GeographyPage() {
-  const { t, area } = useI18n()
+  const { t, area, locale } = useI18n()
   const { can } = useAuth()
-  const [selection, setSelection] = useState<{ province?: string; district?: string; commune?: string }>({})
+  const [selection, setSelection] = useState<{ province?: string; district?: string }>({})
+  const [selectedCommune, setSelectedCommune] = useState<Area | null>(null)
+  const communeTrigger = useRef<HTMLButtonElement | null>(null)
+  const activeHeading = useRef<HTMLHeadingElement | null>(null)
+  const level = selection.district ? 'communes' : selection.province ? 'districts' : 'provinces'
+  const previousLevel = useRef(level)
+
+  useEffect(() => {
+    if (previousLevel.current !== level && !window.matchMedia('(min-width: 64rem)').matches) activeHeading.current?.focus()
+    previousLevel.current = level
+  }, [level])
   const provinces = useGeographyProvinces()
   const districts = useGeographyDistricts(selection.province)
   const communes = useGeographyCommunes(selection.district)
@@ -27,17 +39,18 @@ export function GeographyPage() {
   const showStaff = can('COMMUNE_ASSIGN')
   const coverage = useCommuneCoverage(showStaff && selection.district ? selection.province : undefined, selection.district)
   const coverageOf = new globalThis.Map<string, CommuneCoverage>(coverage.data?.map((row) => [row.commune.code, row]))
-  const selectedCoverage = selection.commune ? coverageOf.get(selection.commune) : undefined
+  const selectedCoverage = selectedCommune ? coverageOf.get(selectedCommune.code) : undefined
 
   const province = provinces.data?.find(({ code }) => code === selection.province)
   const district = districts.data?.find(({ code }) => code === selection.district)
+  const otherCommuneName = selectedCommune && (locale === 'km' ? selectedCommune.nameEn : selectedCommune.nameKh)
 
   return (
     <>
-      <PageHeader title={t.nav.geography} />
+      <PageHeader title={t.nav.geography} description={t.geography.description} />
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
         {selection.province && (
-          <nav aria-label={t.geography.locationPath} className="border-b bg-muted/35 px-4 py-2 sm:px-5">
+          <nav aria-label={t.geography.locationPath} className="border-b bg-brand-soft/45 px-4 py-2 sm:px-5">
             <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <li>
                 <PathButton onClick={() => setSelection({})}>{t.geography.provinces}</PathButton>
@@ -61,10 +74,12 @@ export function GeographyPage() {
             </ol>
           </nav>
         )}
-        <div className="grid divide-y lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+        <div className="grid lg:grid-cols-3 lg:divide-x">
           <AreaPanel
             title={t.geography.provinces}
             icon={Map}
+            activeLevel={level === 'provinces'}
+            headingRef={level === 'provinces' ? activeHeading : undefined}
             query={provinces}
             selected={selection.province}
             onSelect={(code) => setSelection((current) => current.province === code ? current : { province: code })}
@@ -73,6 +88,8 @@ export function GeographyPage() {
             key={`districts-${selection.province ?? ''}`}
             title={t.geography.districts}
             icon={Layers}
+            activeLevel={level === 'districts'}
+            headingRef={level === 'districts' ? activeHeading : undefined}
             prompt={selection.province ? undefined : t.geography.selectProvince}
             query={districts}
             selected={selection.district}
@@ -82,22 +99,54 @@ export function GeographyPage() {
             key={`communes-${selection.district ?? ''}`}
             title={t.geography.communes}
             icon={MapPin}
+            activeLevel={level === 'communes'}
+            headingRef={level === 'communes' ? activeHeading : undefined}
             prompt={selection.district ? undefined : t.geography.selectDistrict}
             query={communes}
-            selected={selection.commune}
-            onSelect={showStaff ? (code) => setSelection((current) => ({ ...current, commune: code })) : undefined}
+            selected={selectedCommune?.code}
+            opensDetails
+            onSelect={(code, trigger) => {
+              const commune = communes.data?.find((item) => item.code === code)
+              if (!commune) return
+              communeTrigger.current = trigger
+              setSelectedCommune(commune)
+            }}
             meta={showStaff && coverage.data ? (code) => <CoverageMeta row={coverageOf.get(code)} /> : undefined}
           />
         </div>
       </div>
-      {showStaff && selection.province && selection.district && (
-        selectedCoverage ? (
-          <CommuneStaff key={selectedCoverage.commune.code} coverage={selectedCoverage} provinceCode={selection.province} districtCode={selection.district} />
-        ) : coverage.error ? (
-          <div className="mt-6"><ErrorState error={coverage.error} /></div>
-        ) : (
-          <p className="mt-6 rounded-2xl border border-dashed px-5 py-8 text-center text-sm text-muted-foreground">{t.geography.selectCommune}</p>
-        )
+      {selectedCommune && (
+        <Dialog open onOpenChange={(open) => { if (!open) setSelectedCommune(null) }}>
+          <DialogContent placement="right" className="max-w-xl gap-6" finalFocus={communeTrigger}>
+            <DialogIconHeading icon={MapPin} title={area(selectedCommune)} description={<>
+              {otherCommuneName && otherCommuneName !== area(selectedCommune) && <span className="mb-1 block font-medium">{otherCommuneName}</span>}
+              {[district && area(district), province && area(province)].filter(Boolean).join(' · ')}
+              <span className="mt-1 block font-mono text-xs">{selectedCommune.code}</span>
+            </>} />
+            {showStaff && selection.province && selection.district && (
+              selectedCoverage ? (
+                <CommuneStaff key={selectedCoverage.commune.code} coverage={selectedCoverage}
+                  provinceCode={selection.province} districtCode={selection.district} />
+              ) : coverage.isError ? (
+                <div className="space-y-2">
+                  <ErrorState error={coverage.error} />
+                  <Button variant="outline" size="sm" disabled={coverage.isFetching} onClick={() => void coverage.refetch()}>
+                    {t.geography.retry}
+                  </Button>
+                </div>
+              ) : coverage.isPending ? (
+                <div role="status" className="space-y-2">
+                  <span className="sr-only">{t.geography.loadingCoverage}</span>
+                  <Skeleton className="h-12" />
+                  <Skeleton className="h-24" />
+                </div>
+              ) : <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">{t.geography.noCoverage}</p>
+            )}
+            <DialogFooter className="-mx-5 mt-auto -mb-5 rounded-none px-5">
+              <DialogClose render={<Button variant="outline" size="lg" />}>{t.common.done}</DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
     </>
   )
@@ -119,6 +168,9 @@ function AreaPanel({
   title,
   icon: Icon,
   prompt,
+  activeLevel,
+  headingRef,
+  opensDetails,
   query,
   selected,
   onSelect,
@@ -127,14 +179,18 @@ function AreaPanel({
   title: string
   icon: LucideIcon
   prompt?: string
+  activeLevel: boolean
+  headingRef?: RefObject<HTMLHeadingElement | null>
+  opensDetails?: boolean
   query: UseQueryResult<Area[]>
   selected?: string
-  onSelect?: (code: string) => void
+  onSelect: (code: string, trigger: HTMLButtonElement) => void
   /** Extra line under each row's name, e.g. who covers the commune. */
   meta?: (code: string) => ReactNode
 }) {
   const { t } = useI18n()
   const [search, setSearch] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
   const term = search.trim().normalize().toLowerCase()
   const areas = query.data ?? []
   const matches = term
@@ -172,7 +228,6 @@ function AreaPanel({
       <ul
         key={term}
         aria-label={title}
-        tabIndex={onSelect ? undefined : 0}
         className="max-h-64 divide-y overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring lg:max-h-none lg:overscroll-contain"
       >
         {matches.map(({ code, nameEn, nameKh }) => {
@@ -189,27 +244,24 @@ function AreaPanel({
           )
           return (
             <li key={code}>
-              {onSelect ? (
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onSelect(code)}
-                  className={cn(
-                    rowClass,
-                    'w-full text-left transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                    active && 'border-s-brand bg-brand-soft text-brand hover:bg-brand-soft',
-                  )}
-                >
-                  {label}
-                  {active ? (
-                    <Check aria-hidden="true" className="size-4 shrink-0" />
-                  ) : (
-                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                  )}
-                </button>
-              ) : (
-                <div className={rowClass}>{label}</div>
-              )}
+              <button
+                type="button"
+                aria-pressed={opensDetails ? undefined : active}
+                aria-haspopup={opensDetails ? 'dialog' : undefined}
+                onClick={(event) => onSelect(code, event.currentTarget)}
+                className={cn(
+                  rowClass,
+                  'w-full text-start transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                  active && 'border-s-brand bg-brand-soft text-brand hover:bg-brand-soft',
+                )}
+              >
+                {label}
+                {active ? (
+                  <Check aria-hidden="true" className="size-4 shrink-0" />
+                ) : (
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                )}
+              </button>
             </li>
           )
         })}
@@ -218,23 +270,33 @@ function AreaPanel({
   }
 
   return (
-    <section className="flex min-w-0 flex-col text-sm lg:h-[clamp(24rem,60vh,36rem)]">
+    <section className={cn('min-w-0 flex-col text-sm lg:flex lg:h-[clamp(24rem,60vh,36rem)]', activeLevel ? 'flex' : 'hidden')}>
       <div className="space-y-3 border-b px-4 pt-4 pb-3">
         <div className="flex items-center gap-2.5">
-          <Icon aria-hidden="true" className="size-5 shrink-0 text-brand" />
-          <h2 className="text-base font-semibold">{title}</h2>
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+            <Icon aria-hidden="true" className="size-4" />
+          </span>
+          <h2 ref={headingRef} tabIndex={-1} className="text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring">{title}</h2>
         </div>
         <div className="relative">
           <Search aria-hidden="true" className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            ref={searchInput}
             type="search"
             aria-label={t.geography.searchLabel(title)}
             placeholder={t.geography.searchPlaceholder}
             disabled={!!prompt || !areas.length}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="h-9 ps-8"
+            className="h-9 ps-8 pe-9 [&::-webkit-search-cancel-button]:appearance-none"
           />
+          {search && (
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={t.geography.clearSearch}
+              className="absolute end-1 top-1/2 -translate-y-1/2"
+              onClick={() => { setSearch(''); searchInput.current?.focus() }}>
+              <X aria-hidden="true" />
+            </Button>
+          )}
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col">{content}</div>
@@ -256,20 +318,17 @@ function PanelMessage({ children }: { children: ReactNode }) {
   )
 }
 
-/** Officers and open-task count under a commune's name. */
+/** Coverage counts under a commune’s name. */
 function CoverageMeta({ row }: { row?: CommuneCoverage }) {
   const { t } = useI18n()
   if (!row) return null
-  const names = row.officers.map((officer) => officer.fullName).join(', ')
   return (
-    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal">
-      <span className={cn('inline-flex min-w-0 items-center gap-1', row.officers.length ? 'text-foreground/80' : 'text-amber-700 dark:text-amber-300')}>
-        <UserRound aria-hidden="true" className="size-3 shrink-0" />
-        <span className="break-words">{names || t.geography.noOfficer}</span>
-      </span>
-      {row.openTasks > 0 && (
-        <span className="rounded-full bg-muted px-1.5 py-0.5 text-muted-foreground">{t.geography.openTasks(row.openTasks)}</span>
-      )}
+    <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-normal">
+      <Badge variant={row.officers.length === 0 && row.openTasks > 0 ? 'destructive' : 'outline'}>
+        <Users aria-hidden="true" />
+        {row.officers.length ? t.geography.officers(row.officers.length) : t.geography.noOfficer}
+      </Badge>
+      {row.openTasks > 0 && <Badge variant="secondary">{t.geography.openTasks(row.openTasks)}</Badge>}
     </span>
   )
 }

@@ -1,5 +1,5 @@
 import { api, ApiError } from '@/lib/api'
-import type { CreateUserRequest, PasswordResetResponse, Role, UserDetail, UserResponse } from '@/types/auth'
+import type { CreateUserRequest, OfficerTransfer, Role, RoleOption, UpdateUserRequest, UserCredentialsResponse, UserDetail, UserResponse } from '@/types/auth'
 import type { CommuneCoverage } from '@/types/user'
 
 export type OfficerSort = 'username' | 'fullName' | 'role' | 'createdAt'
@@ -25,7 +25,17 @@ export const officerService = {
         }
         return { users: result.data, lastPage: Math.max(1, result.meta?.last_page ?? 1) }
     },
-    create: (body: CreateUserRequest) => api.post<UserResponse>('/users', body),
+    async activeOfficers() {
+        const filters = { role: 'OFFICER', active: true, sort: 'fullName' } as const
+        const first = await officerService.list({ ...filters, page: 1 })
+        const remaining = await Promise.all(Array.from({ length: first.lastPage - 1 }, (_, index) =>
+            officerService.list({ ...filters, page: index + 2 })))
+        return first.users.concat(...remaining.map(({ users }) => users))
+    },
+    roles: () => api.get<RoleOption[]>('/roles'),
+    update: (id: number, body: UpdateUserRequest) => api.patch<UserDetail>(`/users/${id}`, body),
+    transfer: (id: number, toOfficerId: number) => api.post<OfficerTransfer>(`/users/${id}/transfer`, { toOfficerId }),
+    create: (body: CreateUserRequest) => api.post<UserCredentialsResponse>('/users', body),
     detail: (id: number) => api.get<UserDetail>(`/users/${id}`),
     replaceCommunes: (id: number, communeCodes: string[]) =>
         api.put<UserDetail>(`/users/${id}/communes`, { communeCodes }),
@@ -41,5 +51,5 @@ export const officerService = {
         }),
     setActive: (id: number, active: boolean) => api.patch<UserDetail>(`/users/${id}`, { active }),
 
-    resetPassword: (id: number) => api.put<PasswordResetResponse>(`/users/${id}/password`),
+    resetPassword: (id: number) => api.put<UserCredentialsResponse>(`/users/${id}/password`),
 }

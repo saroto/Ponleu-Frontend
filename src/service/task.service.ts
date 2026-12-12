@@ -1,6 +1,6 @@
 import { api, ApiError } from '@/lib/api'
 import type { Priority } from '@/types/referrals'
-import type { MatchResult, TaskDetail, TaskListItem, TaskStatus, TaskType, UnassignedReason } from '@/types/tasks'
+import type { MatchResult, TaskDetail, TaskDocumentType, TaskListItem, TaskStatus, TaskSummary, TaskType, UnassignedReason } from '@/types/tasks'
 import type { VisitForm, VisitHouseholdLookup, VisitResponse, VisitTaskAction } from '@/types/visit'
 
 export interface TaskFilters {
@@ -52,6 +52,9 @@ export const taskService = {
     }
     return { items: result.data, total: result.meta?.total ?? result.data.length, perPage: result.meta?.per_page ?? perPage }
   },
+  summary: () => api.get<TaskSummary>('/tasks/summary'),
+  document: (id: string, type: TaskDocumentType, signal: AbortSignal) =>
+    api.blob(`${taskPath(id)}/documents/${type}`, signal),
   detail: (id: string) => api.get<TaskDetail>(taskPath(id)),
   assign: (id: string, assignment: TaskAssignment) =>
     api.put<TaskListItem>(`${taskPath(id)}/assignee`, assignment),

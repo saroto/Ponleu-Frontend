@@ -55,6 +55,7 @@ export const en = {
   },
 
   nav: {
+    profile: 'My profile',
     dashboard: 'Dashboard',
     referrals: 'Referrals',
     tasks: 'Tasks',
@@ -122,6 +123,10 @@ export const en = {
   },
 
   geography: {
+    description: 'Browse provinces, districts, and communes by name or code.',
+    clearSearch: 'Clear location search',
+    loadingCoverage: 'Loading commune coverage…',
+    noCoverage: 'Coverage information is unavailable for this commune.',
     provinces: 'Provinces',
     districts: 'Districts',
     communes: 'Communes',
@@ -350,6 +355,22 @@ export const en = {
   },
 
   user: {
+    accountActions: 'Account actions',
+    accountDetails: 'Account details',
+    passwordChangePending: 'Password change required',
+    passwordFirstSignIn: 'The user must choose a new password when they sign in.',
+    edit: 'Edit user',
+    email: 'Email',
+    updated: 'User updated.',
+    changeRole: 'Change role',
+    chooseRole: 'Choose a role',
+    transfer: 'Hand over',
+    replacementOfficer: 'Replacement officer',
+    noReplacement: 'No other active officers',
+    transferWarning: (from: string, to: string) => `Assign all of ${from}’s communes and open tasks to ${to}? ${from} will be suspended and signed out.`,
+    transferComplete: 'Handover complete',
+    transferResult: (to: string, n: number) => `${n} ${plural(n, 'task', 'tasks')} handed over to ${to}.`,
+    transferCommunes: 'Communes assigned to the replacement',
     back: 'Back to users',
     assignedCommunes: (n: number) => `Assigned communes (${n})`,
     noCommunes: 'No communes assigned yet.',
@@ -429,12 +450,24 @@ export const en = {
       nextRun: 'Next run',
     },
     retry: 'Retry',
+    retryTitle: (id: number) => `Retry job #${id}?`,
+    retryDescription: 'This will queue the job to run again.',
+    viewDetails: (id: number) => `View details for job #${id}`,
+    detailsTitle: (id: number) => `Job #${id}`,
+    detailsSnapshot: 'Showing the job details from when you opened this drawer.',
+    noError: 'No error recorded.',
     attemptsUsed: (used: number, max: number) => `${used} of ${max} attempts used`,
   },
 
   visit: visitEn,
 
   tasks: {
+    communeCountScope: 'Counts include tasks you can see across your communes.',
+    dataUpdated: 'Ministry data updated',
+    personDocuments: 'Person photo and ID card',
+    personDocumentPreview: 'Watermarked image from MLVT.',
+    documentMissing: 'No image received from MLVT.',
+    documentTypes: { PHOTO: 'Photo', NATIONAL_ID_FRONT: 'ID card front', NATIONAL_ID_BACK: 'ID card back' },
     description: 'Review tasks across all communes and assign work to officers.',
     all: 'All tasks',
     queue: 'Unassigned queue',
@@ -536,6 +569,8 @@ export const en = {
     directions: { INBOUND: 'Inbound', OUTBOUND: 'Outbound' },
     outcomes: { ACCEPTED: 'Accepted', DUPLICATE: 'Duplicate', REJECTED: 'Rejected', SENT: 'Sent', FAILED: 'Failed' },
     fields: 'Fields',
+    viewFields: 'View fields',
+    fieldsDescription: 'Field names recorded for this exchange.',
     fieldCount: (n: number) => `${n} ${plural(n, 'field', 'fields')}`,
     noExchanges: 'No exchanges match these filters.',
     noSubmissions: 'No failed sends match these filters.',
@@ -584,6 +619,9 @@ export const en = {
 
   /** API error codes (ApiEnvelope.code). Unknown codes fall back to the server's message. */
   errors: {
+    EMAIL_TAKEN: 'This email is already in use.',
+    OFFICER_HAS_OPEN_TASKS: 'Finish or hand over this officer’s open tasks first.',
+    TRANSFER_TO_SAME_OFFICER: 'Choose a different officer for the handover.',
     generic: 'Something went wrong',
     network: "Can't reach the server. Check your connection and try again.",
     fileLoad: 'Could not load file',
@@ -684,6 +722,7 @@ export const en = {
     COMMUNITY_SUBMISSION: 'Community submission',
   } satisfies Record<IngestionChannel, string>,
   permission: {
+    ROLE_ASSIGN: 'Change user roles',
     REFERRAL_VIEW: 'View referrals',
     REFERRAL_VIEW_ALL: 'View all referrals',
     PERSON_DATA_VIEW: 'View personal data',

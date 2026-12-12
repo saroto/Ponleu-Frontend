@@ -1,9 +1,11 @@
 'use client'
 
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ClipboardList, Inbox, Search } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import type { FormEvent } from 'react'
 import { BiName, EmptyState, ErrorState, NativeSelect, PageHeader, Pagination, PriorityBadge } from '@/components/common'
+import { TaskFilterButton, TaskStatusBadge } from '@/components/tasks/TaskPageUI'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -11,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { useTasks } from '@/hook/task'
+import { useTasks, useTaskSummary } from '@/hook/task'
 import { useI18n } from '@/i18n'
 import { paths } from '@/lib/access'
 import { useSearchParamsState } from '@/lib/navigation'
@@ -34,6 +36,7 @@ function matchingParam(raw: string | null, pattern: RegExp) {
 export function TasksPage() {
   const { t, label, area, dateTime } = useI18n()
   const [params, setParams] = useSearchParamsState()
+  const router = useRouter()
   const queue = params.get('queue') === 'unassigned'
   const rawPage = Number(params.get('page'))
   const page = Number.isSafeInteger(rawPage) && rawPage > 0 && rawPage <= 2_147_483_647 ? rawPage : 1
@@ -53,6 +56,8 @@ export function TasksPage() {
     taskNumber: matchingParam(params.get('taskNumber'), /^TSK-\d{8}$/),
   }
   const { data, error, isLoading } = useTasks({ filters, sort, page, perPage })
+  const { data: summary } = useTaskSummary()
+  const total = summary && TASK_STATUSES.reduce((sum, status) => sum + summary[status], 0)
   const sortFields = {
     priority: t.referrals.col.priority,
     createdAt: t.jobs.col.created,
@@ -79,11 +84,23 @@ export function TasksPage() {
   return (
     <>
       <PageHeader title={t.nav.tasks} description={t.tasks.description} />
-      <div aria-label={t.nav.tasks} className="mb-4 flex flex-wrap gap-2">
-        <Button variant={queue ? 'outline' : 'default'} aria-pressed={!queue} onClick={() => { if (queue) update({ queue: undefined }) }}>{t.tasks.all}</Button>
-        <Button variant={queue ? 'default' : 'outline'} aria-pressed={queue} onClick={() => { if (!queue) update({ queue: 'unassigned' }) }}>{t.tasks.queue}</Button>
+      <div role="group" aria-label={t.nav.tasks} className="mb-4 flex flex-wrap gap-2">
+        <TaskFilterButton icon={ClipboardList} title={t.tasks.all} count={total} selected={!queue}
+          onClick={() => { if (queue) update({ queue: undefined }) }} />
+        <TaskFilterButton icon={Inbox} title={t.tasks.queue} count={summary?.unassigned} selected={queue}
+          onClick={() => { if (!queue) update({ queue: 'unassigned' }) }} />
       </div>
-      <div className="mb-4 space-y-4 rounded-lg border bg-card p-4">
+      <div className="mb-4 space-y-4 rounded-xl border bg-card p-4">
+        <div role="group" aria-label={t.tasks.status} className="flex flex-wrap gap-2 border-b pb-4">
+          {TASK_STATUSES.map((status) => {
+            const checked = filters.status.includes(status)
+            return (
+              <TaskFilterButton key={status} title={t.oversight.ticketStatus[status]} status={status}
+                count={queue ? undefined : summary?.[status]} selected={checked}
+                onClick={() => update({ status: (checked ? filters.status.filter((item) => item !== status) : [...filters.status, status]).join(',') })} />
+            )
+          })}
+        </div>
         <form key={JSON.stringify([queue, filters.assignee, filters.taskNumber])} onSubmit={applySearch} className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
           <div className="grid min-w-0 gap-1.5">
             <Label htmlFor="task-number">{t.tasks.number}</Label>
@@ -95,11 +112,10 @@ export function TasksPage() {
               <Input id="task-assignee" name="assignee" placeholder={t.tasks.assigneeHint} pattern="me|none|[1-9][0-9]{0,17}" defaultValue={filters.assignee} className="h-9 w-full sm:w-48" />
             </div>
           )}
-          <Button type="submit" variant="outline" size="lg" className="col-span-2 sm:col-auto">{t.oversight.applyFilters}</Button>
+          <Button type="submit" variant="outline" size="lg" className="col-span-2 sm:col-auto"><Search aria-hidden="true" />{t.oversight.applyFilters}</Button>
         </form>
         <CommunePicker value={filters} onChange={(value) => update({ provinceCode: value.provinceCode, districtCode: value.districtCode, communeCode: value.communeCode })} includeCommune />
         <div className="flex flex-wrap items-center gap-2">
-          <MultiFilter title={t.tasks.status} options={TASK_STATUSES} selection={filters.status} labels={t.oversight.ticketStatus} onChange={(value) => update({ status: value })} />
           <MultiFilter title={t.referrals.col.priority} options={PRIORITIES} selection={filters.priority} labels={t.priority} onChange={(value) => update({ priority: value })} />
           <MultiFilter title={t.jobs.col.type} options={TASK_TYPES} selection={filters.type} labels={t.tasks.types} onChange={(value) => update({ type: value })} />
           <MultiFilter title={t.tasks.match} options={MATCH_RESULTS} selection={filters.matchResult} labels={t.tasks.matches} onChange={(value) => update({ matchResult: value })} />
@@ -127,37 +143,48 @@ export function TasksPage() {
       {error ? <ErrorState error={error} /> : isLoading ? <Skeleton className="h-64" /> : !data?.items.length ? (
         <EmptyState>{queue ? t.tasks.emptyQueue : t.tasks.noTasks}</EmptyState>
       ) : (
-        <div className="rounded-lg border bg-background">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table className="table-stack">
-            <TableHeader>
-              <TableRow>
+            <TableHeader className="bg-muted/50 [&_th]:px-4 [&_th]:text-xs [&_th]:text-muted-foreground">
+              <TableRow className="hover:bg-transparent">
                 {[t.tasks.number, t.tasks.representative, t.oversight.status, t.referrals.col.priority, t.location.commune, queue ? t.tasks.unassignedReason : t.tasks.officer, t.jobs.col.created].map((title) => (
                   <TableHead key={title}>{title}</TableHead>
                 ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.items.map((task) => (
-                <TableRow key={task.id}>
-                  <TableCell data-label={t.tasks.number}>
-                    <Link className="font-mono text-xs font-semibold text-brand hover:underline" href={paths.task(task.id, params.toString())}>{task.taskNumber}</Link>
-                    <p className="mt-1 text-xs text-muted-foreground">{label(t.tasks.types, task.type)}</p>
-                  </TableCell>
-                  <TableCell data-label={t.tasks.representative}>
-                    <BiName en={task.representative.fullNameEn} kh={task.representative.fullNameKh} />
-                    <span className="block font-mono text-xs text-muted-foreground">{task.representative.mlvtRecordId}</span>
-                  </TableCell>
-                  <TableCell data-label={t.oversight.status}><Badge variant="secondary">{label(t.oversight.ticketStatus, task.status)}</Badge></TableCell>
-                  <TableCell data-label={t.referrals.col.priority}><PriorityBadge priority={task.priority} /></TableCell>
-                  <TableCell data-label={t.location.commune} className="whitespace-normal">
-                    {task.location ? <>{area(task.location.commune)}<p className="text-xs text-muted-foreground">{area(task.location.province)}</p></> : '—'}
-                  </TableCell>
-                  <TableCell data-label={queue ? t.tasks.unassignedReason : t.tasks.officer} className="whitespace-normal">
-                    {task.assignedOfficer?.fullName ?? (task.unassignedReason ? label(t.oversight.waitingReasons, task.unassignedReason) : t.common.unassigned)}
-                  </TableCell>
-                  <TableCell data-label={t.jobs.col.created} className="text-xs text-muted-foreground">{dateTime(task.createdAt)}</TableCell>
-                </TableRow>
-              ))}
+              {data.items.map((task) => {
+                const href = paths.task(task.id, params.toString())
+                return (
+                  <TableRow key={task.id} className="cursor-pointer focus-within:bg-muted/50" onClick={() => router.push(href)}>
+                    <TableCell className="px-4 py-3 before:hidden">
+                      <Link className="inline-flex min-w-0 items-center gap-2.5 rounded-md text-start outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                        href={href} onClick={(event) => event.stopPropagation()}>
+                        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+                          <ClipboardList aria-hidden="true" className="size-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-mono text-xs font-semibold text-brand">{task.taskNumber}</span>
+                          <span className="block text-xs whitespace-normal text-muted-foreground">{label(t.tasks.types, task.type)}</span>
+                        </span>
+                      </Link>
+                    </TableCell>
+                    <TableCell data-label={t.tasks.representative} className="px-4 font-medium whitespace-normal">
+                      <BiName en={task.representative.fullNameEn} kh={task.representative.fullNameKh} />
+                      <span className="block font-mono text-xs text-muted-foreground">{task.representative.mlvtRecordId}</span>
+                    </TableCell>
+                    <TableCell data-label={t.oversight.status} className="px-4"><TaskStatusBadge status={task.status} /></TableCell>
+                    <TableCell data-label={t.referrals.col.priority} className="px-4"><PriorityBadge priority={task.priority} /></TableCell>
+                    <TableCell data-label={t.location.commune} className="px-4 whitespace-normal">
+                      {task.location ? <>{area(task.location.commune)}<p className="text-xs text-muted-foreground">{area(task.location.province)}</p></> : '—'}
+                    </TableCell>
+                    <TableCell data-label={queue ? t.tasks.unassignedReason : t.tasks.officer} className="px-4 whitespace-normal">
+                      {task.assignedOfficer?.fullName ?? (task.unassignedReason ? label(t.oversight.waitingReasons, task.unassignedReason) : t.common.unassigned)}
+                    </TableCell>
+                    <TableCell data-label={t.jobs.col.created} className="px-4 text-xs text-muted-foreground"><time dateTime={task.createdAt}>{dateTime(task.createdAt)}</time></TableCell>
+                  </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
         </div>

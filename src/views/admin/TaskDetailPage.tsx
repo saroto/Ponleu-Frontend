@@ -1,10 +1,12 @@
 'use client'
 
-import { ArrowLeft } from 'lucide-react'
+import { Activity, ArrowLeft, ClipboardCheck, ClipboardList, House, MapPin, ScanLine, ShieldCheck, UserRound, UserRoundPlus, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
-import { BiName, DocumentTitle, EmptyState, ErrorState, PriorityBadge } from '@/components/common'
+import { BiName, EmptyState, ErrorState } from '@/components/common'
+import { TaskDecisionNotice } from '@/components/tasks/TaskDecisionNotice'
+import { TaskHeader } from '@/components/tasks/TaskPageUI'
 import { TaskProgress } from '@/components/tasks/TaskProgress'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -29,7 +31,7 @@ export function TaskDetailPage() {
 
 function TaskProfile({ id, backTo }: { id: string; backTo: string }) {
   const { can } = useAuth()
-  const { t, label } = useI18n()
+  const { t } = useI18n()
   const { data, isLoading, error } = useTask(id)
   const [assigning, setAssigning] = useState(false)
   const canAssign = can('TASK_ASSIGN') && data?.status !== 'COMPLETED'
@@ -41,26 +43,21 @@ function TaskProfile({ id, backTo }: { id: string; backTo: string }) {
 
   return (
     <>
-      <Link href={backTo} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> {t.tasks.back}
+      <Link href={backTo} className="mb-4 inline-flex min-h-8 items-center gap-2 rounded-md text-sm font-medium text-muted-foreground outline-none hover:text-brand focus-visible:ring-2 focus-visible:ring-ring">
+        <ArrowLeft aria-hidden="true" className="size-4" /> {t.tasks.back}
       </Link>
       {isLoading ? <Skeleton className="h-96" /> : error || !data ? (
         <ErrorState error={error ?? new Error(t.errors.TASK_NOT_FOUND)} />
       ) : (
         <>
-          <DocumentTitle title={data.taskNumber} />
-          <div className="mb-6 space-y-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-semibold tracking-tight">{data.taskNumber}</h1>
-              <PriorityBadge priority={data.priority} />
-              <Badge variant="secondary">{label(t.oversight.ticketStatus, data.status)}</Badge>
-              <Badge variant="outline">{t.tasks.masked}</Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">{label(t.tasks.types, data.type)}</p>
+          <div className="mb-4">
+            <TaskHeader task={data}>
+              <Badge variant="outline" className="whitespace-normal"><ShieldCheck aria-hidden="true" /> {t.tasks.masked}</Badge>
+            </TaskHeader>
           </div>
           <div className="mb-4">
             <TaskProgress task={data} hint={adminHint(data)}>
-              {canAssign && <Button onClick={() => setAssigning(true)}>{data.assignedOfficer ? t.tasks.reassign : t.tasks.assign}</Button>}
+              {canAssign && <Button size="lg" onClick={() => setAssigning(true)}><UserRoundPlus aria-hidden="true" />{data.assignedOfficer ? t.tasks.reassign : t.tasks.assign}</Button>}
             </TaskProgress>
           </div>
           <TaskDetails task={data} />
@@ -78,8 +75,8 @@ function TaskDetails({ task }: { task: TaskDetail }) {
   const returned = task.return
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Section title={t.tasks.overview}>
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Section icon={ClipboardList} title={t.tasks.overview}>
         <Facts items={[
           [t.tasks.officer, task.assignedOfficer?.fullName ?? t.common.unassigned],
           [t.tasks.unassignedReason, label(t.oversight.waitingReasons, task.unassignedReason)],
@@ -90,6 +87,7 @@ function TaskDetails({ task }: { task: TaskDetail }) {
           [t.jobs.col.completed, dateTime(task.finishedAt)],
           [t.tasks.previous, task.previousTaskNumber],
         ]} />
+        <TaskDecisionNotice task={task} />
         <Facts items={[
           [t.tasks.rule, task.ruleCode],
           [t.tasks.reason, task.reason],
@@ -97,7 +95,7 @@ function TaskDetails({ task }: { task: TaskDetail }) {
         ]} />
       </Section>
 
-      <Section title={t.tasks.representative}>
+      <Section icon={UserRound} title={t.tasks.representative}>
         {person && <p className="text-sm font-medium"><BiName en={person.fullNameEn} kh={person.fullNameKh} /></p>}
         <Facts items={[
           [t.tasks.record, returned.mlvtRecordId],
@@ -113,7 +111,7 @@ function TaskDetails({ task }: { task: TaskDetail }) {
         ]} />
       </Section>
 
-      <Section title={t.tasks.location}>
+      <Section icon={MapPin} title={t.tasks.location}>
         <Facts items={[
           [t.location.province, area(location?.province)],
           [t.location.district, area(location?.district)],
@@ -123,7 +121,7 @@ function TaskDetails({ task }: { task: TaskDetail }) {
         ]} />
       </Section>
 
-      <Section title={t.tasks.match}>
+      <Section icon={ScanLine} title={t.tasks.match}>
         <Facts items={[
           [t.tasks.match, label(t.tasks.matches, task.matchResult)],
           [t.tasks.differences, task.differingFields.map(humanize).join(', ')],
@@ -141,7 +139,7 @@ function TaskDetails({ task }: { task: TaskDetail }) {
 
       <Household task={task} />
 
-      <Section title={t.tasks.visit}>
+      <Section icon={ClipboardCheck} title={t.tasks.visit}>
         {task.visit ? <Facts items={[
           [t.tasks.visitSaved, dateTime(task.visit.savedAt)],
           [t.tasks.visitSubmitted, dateTime(task.visit.submittedAt)],
@@ -167,19 +165,22 @@ function TaskDetails({ task }: { task: TaskDetail }) {
         )}
       </Section>
 
-      <Section title={t.tasks.activity} className="lg:col-span-2">
+      <Section icon={Activity} title={t.tasks.activity} className="lg:col-span-2">
         {task.activities.length === 0 ? <EmptyState>{t.tasks.noActivity}</EmptyState> : (
-          <ol className="divide-y rounded-lg border px-3">
+          <ol className="ms-1.5 space-y-4 border-s border-brand/25">
             {task.activities.map((activity, index) => (
-              <li key={`${activity.createdAt}:${activity.action}:${index}`} className="space-y-1 py-3 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-medium">{displayCode(activity.action)}</p>
-                  <time className="text-xs text-muted-foreground" dateTime={activity.createdAt}>{dateTime(activity.createdAt)}</time>
+              <li key={`${activity.createdAt}:${activity.action}:${index}`} className="relative ps-5">
+                <span aria-hidden="true" className="absolute top-4 -start-1.5 size-3 rounded-full border-2 border-card bg-brand" />
+                <div className="space-y-1 rounded-xl border bg-muted/30 p-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <p className="font-semibold">{displayCode(activity.action)}</p>
+                    <time className="text-xs text-muted-foreground" dateTime={activity.createdAt}>{dateTime(activity.createdAt)}</time>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{activity.performedBy?.fullName ?? t.common.system}
+                    {activity.fromStatus && activity.toStatus && ` · ${label(t.oversight.ticketStatus, activity.fromStatus)} → ${label(t.oversight.ticketStatus, activity.toStatus)}`}
+                  </p>
+                  {activity.remarks && <p className="wrap-anywhere">{activity.remarks}</p>}
                 </div>
-                <p className="text-xs text-muted-foreground">{activity.performedBy?.fullName ?? t.common.system}
-                  {activity.fromStatus && activity.toStatus && ` · ${label(t.oversight.ticketStatus, activity.fromStatus)} → ${label(t.oversight.ticketStatus, activity.toStatus)}`}
-                </p>
-                {activity.remarks && <p className="break-words">{activity.remarks}</p>}
               </li>
             ))}
           </ol>
@@ -193,7 +194,7 @@ function Household({ task }: { task: TaskDetail }) {
   const { t, date } = useI18n()
   const household = task.household
   return (
-    <Section title={t.tasks.household}>
+    <Section icon={House} title={t.tasks.household}>
       {!household ? <EmptyState>{t.tasks.noHousehold}</EmptyState> : (
         <>
           <Facts items={[
@@ -222,10 +223,16 @@ function Household({ task }: { task: TaskDetail }) {
   )
 }
 
-function Section({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+function Section({ icon: Icon, title, children, className }: { icon: LucideIcon; title: string; children: ReactNode; className?: string }) {
   return (
     <Card className={className}>
-      <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+      <CardHeader className="border-b">
+        <CardTitle>
+          <h2 className="flex items-center gap-2.5">
+            <Icon aria-hidden="true" className="size-4 shrink-0 text-brand" /> {title}
+          </h2>
+        </CardTitle>
+      </CardHeader>
       <CardContent className="space-y-4">{children}</CardContent>
     </Card>
   )
@@ -235,9 +242,9 @@ function Facts({ items }: { items: [string, ReactNode][] }) {
   return (
     <dl className="divide-y text-sm">
       {items.map(([label, value]) => (
-        <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3 py-2">
+        <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3 py-2 first:pt-0 last:pb-0">
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className="break-words">{value === '' ? '—' : value ?? '—'}</dd>
+          <dd className="font-medium wrap-anywhere">{value === '' ? '—' : value ?? '—'}</dd>
         </div>
       ))}
     </dl>

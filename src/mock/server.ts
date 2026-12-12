@@ -57,6 +57,7 @@ interface UserRow {
   id: number
   username: string
   fullName: string
+  email?: string
   password: string
   role: Role
   active: boolean
@@ -288,6 +289,9 @@ const ERRORS = {
   JOB_NOT_FOUND: [404, 'Job not found'],
   SUBMISSION_NOT_FOUND: [404, 'Submission not found'],
   USERNAME_TAKEN: [409, 'Username is already taken'],
+  EMAIL_TAKEN: [409, 'Email is already taken'],
+  OFFICER_HAS_OPEN_TASKS: [409, 'The officer still has open tasks'],
+  TRANSFER_TO_SAME_OFFICER: [409, 'Choose a different officer for the handover'],
   NOT_AN_OFFICER: [409, 'Villages can only be assigned to officers'],
   VILLAGE_OUTSIDE_COMMUNE: [400, 'Every village must belong to the given commune'],
   PULL_NOT_SUPPORTED: [409, 'This data source does not support scheduled pull'],
@@ -669,6 +673,7 @@ const userResponse = (u: UserRow): UserResponse => ({
   id: u.id,
   username: u.username,
   fullName: u.fullName,
+  email: u.email ?? `${u.username}@example.com`,
   role: u.role,
   active: u.active,
   mustChangePassword: u.mustChangePassword ?? false,
@@ -695,11 +700,18 @@ function scopeOf(userId: number) {
   }
 }
 
+function taskPermissions(role: Role): LoginPermission[] {
+  if (role === 'OFFICER') return ['TASK_VIEW', 'TASK_WORK', 'PERSON_DATA_VIEW']
+  const permissions: LoginPermission[] = [
+    'TASK_VIEW', 'TASK_VIEW_ALL', 'TASK_ASSIGN', 'DASHBOARD_VIEW', 'EXCHANGE_LOG_VIEW',
+    'USER_VIEW', 'USER_MANAGE', 'COMMUNE_ASSIGN', 'JOB_VIEW', 'JOB_RETRY',
+  ]
+  if (role === 'SUPER_ADMIN') permissions.push('ROLE_ASSIGN')
+  return permissions
+}
+
 function communeUserDetail(u: UserRow): UserDetail {
-  const permissions: LoginPermission[] = u.role === 'OFFICER'
-    ? ['TASK_VIEW', 'TASK_WORK', 'PERSON_DATA_VIEW']
-    : ['TASK_VIEW', 'TASK_VIEW_ALL', 'TASK_ASSIGN', 'DASHBOARD_VIEW', 'EXCHANGE_LOG_VIEW', 'USER_VIEW', 'USER_MANAGE', 'COMMUNE_ASSIGN', 'JOB_VIEW', 'JOB_RETRY']
-  return { user: userResponse(u), permissions, communes: [...scopeOf(u.id).communeCodes].sort().map(communeLocation) }
+  return { user: userResponse(u), permissions: taskPermissions(u.role), communes: [...scopeOf(u.id).communeCodes].sort().map(communeLocation) }
 }
 
 /** Route -> required permission, same order as SecurityConfig (plus the proposed routes). */
@@ -715,6 +727,7 @@ function requiredPermission(method: string, path: string): Permission | null {
   if (/^\/admin\/users\/\d+\/(villages|communes)/.test(path) || path === '/admin/village-assignments') return 'VILLAGE_ASSIGN'
   if (path.startsWith('/admin/users')) return method === 'GET' ? 'USER_VIEW' : 'USER_MANAGE'
   if (path === '/commune-assignments' || /^\/users\/\d+\/communes(?:\/|$)/.test(path)) return 'COMMUNE_ASSIGN'
+  if (path === '/roles') return 'USER_VIEW'
   if (path === '/users' || path.startsWith('/users/')) return method === 'GET' ? 'USER_VIEW' : 'USER_MANAGE'
   if (path.startsWith('/admin/sources')) return method === 'GET' ? 'SOURCE_VIEW' : 'SOURCE_SYNC'
   if (path.startsWith('/admin/jobs')) return method === 'GET' ? 'JOB_VIEW' : 'JOB_RETRY'
@@ -1115,6 +1128,11 @@ function route(method: string, path: string, query: Query, body: Body, token: st
   }
 
   // ---- users ----
+  if (method === 'GET' && path === '/roles') {
+    return ok((['SUPER_ADMIN', 'ADMIN', 'OFFICER'] as const).map((role) => ({
+      role, permissions: taskPermissions(role), assignable: canManage(actor.role, role),
+    })))
+  }
   if (method === 'GET' && path === '/users') {
     const role = query['filter[role]']
     const active = query['filter[active]']
@@ -1135,38 +1153,123 @@ function route(method: string, path: string, query: Query, body: Body, token: st
     )
   }
   if (method === 'POST' && (path === '/users' || path === '/admin/users')) {
+    const legacy = path === '/admin/users'
     const username = String(body?.username ?? '')
     const fullName = String(body?.fullName ?? '').trim()
-    const password = String(body?.password ?? '')
+    const email = String(body?.email ?? '').trim().toLowerCase()
+    const suppliedPassword = String(body?.password ?? '')
     const role = body?.role as Role
     if (!/^[a-z0-9._-]{3,64}$/.test(username)) throw invalid('username', 'must match "^[a-z0-9._-]{3,64}$"')
     if (!fullName || fullName.length > 120) throw invalid('fullName', 'size must be between 1 and 120')
-    if (password.length < 8 || password.length > 72) throw invalid('password', 'size must be between 8 and 72')
+    if (legacy) {
+      if (suppliedPassword.length < 8 || suppliedPassword.length > 72) throw invalid('password', 'size must be between 8 and 72')
+    } else if (email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email)) {
+      throw invalid('email', 'Enter a valid email address')
+    }
     if (!['SUPER_ADMIN', 'ADMIN', 'OFFICER'].includes(role)) throw invalid('role', 'must not be null')
     if (!canManage(actor.role, role)) {
       audit(actor.id, 'CREATE', 'USER', username, null, 'DENIED')
       throw new MockError('ROLE_NOT_ALLOWED')
     }
     if (db.users.some((u) => u.username === username)) throw new MockError('USERNAME_TAKEN')
-    const u: UserRow = { id: ++db.seq.user, username, fullName, password, role, active: true, createdAt: now() }
-    db.users.push(u)
-    audit(actor.id, 'CREATE', 'USER', String(u.id), null, 'ALLOWED')
-    return { ...ok(userResponse(u), 'USER_CREATED', 'User created'), status: 201 }
+    if (!legacy && db.users.some((user) => userResponse(user).email === email)) throw new MockError('EMAIL_TAKEN')
+    const password = legacy ? suppliedPassword : Array.from(crypto.getRandomValues(new Uint8Array(6)),
+      (byte) => byte.toString(16).padStart(2, '0')).join('')
+    const user: UserRow = {
+      id: ++db.seq.user, username, fullName, email: legacy ? undefined : email, password, role, active: true,
+      createdAt: now(), mustChangePassword: !legacy,
+    }
+    db.users.push(user)
+    audit(actor.id, 'CREATE', 'USER', String(user.id), null, 'ALLOWED')
+    const result = legacy ? userResponse(user) : { account: communeUserDetail(user), temporaryPassword: password }
+    return ok(result, 'USER_CREATED', 'User created', 201)
   }
   r = m(/^\/users\/(\d+)$/)
   if (r && (method === 'GET' || method === 'PATCH')) {
     const u = db.users.find((user) => user.id === Number(r![1]))
     if (!u) throw new MockError('USER_NOT_FOUND')
     if (method === 'GET') return ok(communeUserDetail(u))
-    if (!canManage(actor.role, u.role)) throw new MockError('ROLE_NOT_ALLOWED')
-    if (typeof body?.active !== 'boolean') throw invalid('active', 'must not be null')
-    u.active = body.active
-    if (!u.active) {
+    if (u.id === actor.id || !canManage(actor.role, u.role)) throw new MockError('ROLE_NOT_ALLOWED')
+    const { fullName, email, role, active, communeCodes } = body ?? {}
+    if ([fullName, email, role, active, communeCodes].every((value) => value === undefined)) {
+      throw invalid('user', 'Send at least one field')
+    }
+    if (fullName !== undefined && (typeof fullName !== 'string' || !fullName.trim() || fullName.length > 120)) {
+      throw invalid('fullName', 'Enter a name up to 120 characters')
+    }
+    if (email !== undefined && (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email))) {
+      throw invalid('email', 'Enter a valid email address')
+    }
+    if (typeof email === 'string' && db.users.some((account) => account.id !== u.id && userResponse(account).email === email.toLowerCase())) {
+      throw new MockError('EMAIL_TAKEN')
+    }
+    if (role !== undefined && role !== 'ADMIN' && role !== 'OFFICER' && role !== 'SUPER_ADMIN') {
+      throw invalid('role', 'Choose a valid role')
+    }
+    const nextRole = role ?? u.role
+    if (nextRole !== u.role) {
+      if (actor.role !== 'SUPER_ADMIN' || !canManage(actor.role, nextRole)) throw new MockError('ROLE_NOT_ALLOWED')
+      if (u.role === 'OFFICER' && db.referrals.some((task) => task.officerId === u.id && !isClosed(task.status))) {
+        throw new MockError('OFFICER_HAS_OPEN_TASKS')
+      }
+    }
+    if (active !== undefined && typeof active !== 'boolean') throw invalid('active', 'must be a boolean')
+    if (communeCodes !== undefined) {
+      if (!Array.isArray(communeCodes) || communeCodes.length > 200 || communeCodes.some((code) => typeof code !== 'string' || !/^\d{6}$/.test(code))) {
+        throw invalid('communeCodes', 'Choose valid commune codes')
+      }
+      if (nextRole !== 'OFFICER' || (!u.active && active !== true)) throw new MockError('NOT_AN_OFFICER')
+      if (communeCodes.some((code) => !communes.has(code))) throw new MockError('COMMUNE_NOT_FOUND')
+    }
+
+    if (typeof fullName === 'string') u.fullName = fullName.trim()
+    if (typeof email === 'string') u.email = email.toLowerCase()
+    u.role = nextRole
+    if (active === true) u.active = true
+    if (Array.isArray(communeCodes)) {
+      const requested = new Set<string>(communeCodes)
+      const removed = new Set([...scopeOf(u.id).communeCodes].filter((code) => !requested.has(code)))
+      db.officerVillages = db.officerVillages.filter((assignment) =>
+        assignment.officerId !== u.id || !removed.has(villages.get(assignment.villageId)!.communeCode))
+      for (const village of villages.values()) {
+        if (requested.has(village.communeCode)) assignVillage(actor.id, u.id, village.id)
+      }
+      reassignOpenTasks(removed, u.id)
+      reassignOpenTasks(requested, null)
+    }
+    if (active === true) reassignOpenTasks(scopeOf(u.id).communeCodes, null)
+    if (active === false && u.active) {
+      u.active = false
       u.sessionVersion = (u.sessionVersion ?? 0) + 1
       reassignOpenTasks(new Set(communes.keys()), u.id)
     }
     audit(actor.id, 'UPDATE', 'USER', String(u.id), null, 'ALLOWED')
     return ok(communeUserDetail(u), 'USER_UPDATED', 'User updated')
+  }
+  r = m(/^\/users\/(\d+)\/transfer$/)
+  if (r && method === 'POST') {
+    const fromId = Number(r[1])
+    const toId = body?.toOfficerId
+    if (typeof toId !== 'number' || !Number.isSafeInteger(toId) || toId <= 0) throw invalid('toOfficerId', 'Choose a replacement officer')
+    if (fromId === toId) throw new MockError('TRANSFER_TO_SAME_OFFICER')
+    const from = targetOfficer(actor, fromId)
+    const to = targetOfficer(actor, toId)
+    if (!to.active) throw new MockError('NOT_AN_OFFICER')
+    const scope = scopeOf(fromId).communeCodes
+    for (const village of villages.values()) {
+      if (scope.has(village.communeCode)) assignVillage(actor.id, toId, village.id)
+    }
+    const open = db.referrals.filter((task) => task.officerId === fromId && !isClosed(task.status))
+    for (const task of open) task.officerId = toId
+    if (from.active) {
+      from.active = false
+      from.sessionVersion = (from.sessionVersion ?? 0) + 1
+    }
+    reassignOpenTasks(scope, null)
+    audit(actor.id, 'ASSIGN', 'USER', `${fromId}:TRANSFER:${toId}`, null, 'ALLOWED')
+    return ok({
+      from: userResponse(from), to: userResponse(to), communeCodes: [...scope].sort(), tasksTransferred: open.length,
+    }, 'OFFICER_TRANSFERRED', 'Communes and open tasks handed over')
   }
   r = m(/^\/users\/(\d+)\/password$/)
   if (r && method === 'PUT') {

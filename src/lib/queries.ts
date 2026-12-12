@@ -198,7 +198,7 @@ function useUserMutation<V, R = unknown>(fn: (vars: V) => Promise<R>, success: T
 }
 
 export const useCreateUser = () =>
-  useUserMutation((body: CreateUserRequest) => api.post<UserResponse>('/admin/users', body), (t) => t.toast.userCreated)
+  useUserMutation((body: Omit<CreateUserRequest, 'email'> & { password: string }) => api.post<UserResponse>('/admin/users', body), (t) => t.toast.userCreated)
 
 export const useSetUserActive = () =>
   useUserMutation(

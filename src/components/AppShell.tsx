@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 import type { Permission } from '@/types/auth'
 
 /** Sidebar entries, in order. Paths and permissions come from the access map. */
-const ICONS: Record<RouteKey, typeof Users> = {
+const ICONS: Record<Exclude<RouteKey, 'profile'>, typeof Users> = {
   dashboard: LayoutDashboard,
   referrals: ClipboardList,
   myTasks: ClipboardCheck,
@@ -31,7 +31,7 @@ const ICONS: Record<RouteKey, typeof Users> = {
   jobs: ListRestart,
   audit: ShieldCheck,
 }
-const NAV = ROUTE_KEYS.map((key) => ({ key, ...ROUTES[key], icon: ICONS[key] }))
+const NAV = ROUTE_KEYS.filter((key) => key !== 'profile').map((key) => ({ key, ...ROUTES[key], icon: ICONS[key] }))
 type NavEntry = (typeof NAV)[number]
 
 // Desktop sidebar collapsed to icons: a per-browser preference, so localStorage is the right place.

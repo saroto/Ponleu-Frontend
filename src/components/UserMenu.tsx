@@ -1,6 +1,7 @@
 'use client'
 
-import { ChevronDown, LogOut } from 'lucide-react'
+import Link from 'next/link'
+import { ChevronDown, LogOut, UserRound } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -14,16 +15,9 @@ import {
 import { useI18n } from '@/i18n'
 import { useAuth } from '@/hook/auth'
 
-/** "Chea Sovann" -> "CS". */
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join('')
+import { paths } from '@/lib/access'
+import { initials } from '@/lib/format'
 
-/** Signed-in user in the navbar: avatar, name and role; the menu holds account details and Log out. */
 export function UserMenu() {
   const { shell, logout } = useAuth()
   const { t, label } = useI18n()
@@ -54,6 +48,9 @@ export function UserMenu() {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link href={paths.profile()} />}>
+          <UserRound /> {t.nav.profile}
+        </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onClick={logout}>
           <LogOut /> {t.nav.logOut}
         </DropdownMenuItem>

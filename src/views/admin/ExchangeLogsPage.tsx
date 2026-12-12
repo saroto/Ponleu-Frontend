@@ -1,9 +1,11 @@
 'use client'
 
+import { Braces, ChevronRight } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { EmptyState, ErrorState, NativeSelect, PageHeader, Pagination } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogIconHeading, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -11,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useExchangeLogs } from '@/hook/oversight'
 import { useI18n } from '@/i18n'
 import type { ExchangeFilters } from '@/service/oversight.service'
-import { EXCHANGE_DIRECTIONS, EXCHANGE_OUTCOMES, MINISTRIES } from '@/types/oversight'
+import { EXCHANGE_DIRECTIONS, EXCHANGE_OUTCOMES, MINISTRIES, type ExchangeLog } from '@/types/oversight'
 
 export function ExchangeLogsPage() {
   const { t, dateTime, label } = useI18n()
@@ -35,7 +37,7 @@ export function ExchangeLogsPage() {
   return (
     <>
       <PageHeader title={t.nav.exchangeLogs} description={t.oversight.exchangeDescription} />
-      <form onSubmit={submitFilters} className="mb-4 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+      <form onSubmit={submitFilters} className="mb-4 grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 sm:flex sm:flex-wrap">
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="exchange-direction">{t.oversight.direction}</Label>
           <NativeSelect id="exchange-direction" name="direction" defaultValue="OUTBOUND" className="block w-full">
@@ -70,10 +72,10 @@ export function ExchangeLogsPage() {
       {error ? <ErrorState error={error} /> : isLoading ? <Skeleton className="h-48" /> : !data?.items.length ? (
         <EmptyState>{t.oversight.noExchanges}</EmptyState>
       ) : (
-        <div className="rounded-lg border bg-background">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table className="table-stack">
-            <TableHeader>
-              <TableRow>
+            <TableHeader className="bg-muted/50 [&_th]:text-xs [&_th]:text-muted-foreground">
+              <TableRow className="hover:bg-transparent">
                 <TableHead>{t.oversight.direction}</TableHead>
                 <TableHead>{t.oversight.ministry}</TableHead>
                 <TableHead>{t.oversight.transaction}</TableHead>
@@ -92,15 +94,8 @@ export function ExchangeLogsPage() {
                   <TableCell data-label={t.oversight.record} className="break-all whitespace-normal font-mono text-xs">{row.recordReference ?? '—'}</TableCell>
                   <TableCell data-label={t.oversight.outcome}><Badge variant={row.outcome === 'FAILED' ? 'destructive' : 'secondary'}>{label(t.oversight.outcomes, row.outcome)}</Badge></TableCell>
                   <TableCell data-label={t.jobs.col.created} className="text-muted-foreground">{dateTime(row.createdAt)}</TableCell>
-                  <TableCell data-label={t.oversight.fields} className="min-w-32 break-all whitespace-normal">
-                    {row.fields.length ? (
-                      <details>
-                        <summary className="cursor-pointer text-brand hover:underline">{t.oversight.fieldCount(row.fields.length)}</summary>
-                        <ul className="mt-1 space-y-1 font-mono text-xs text-muted-foreground">
-                          {[...new Set(row.fields)].map((field) => <li key={field}>{field}</li>)}
-                        </ul>
-                      </details>
-                    ) : '—'}
+                  <TableCell data-label={t.oversight.fields}>
+                    <ExchangeFields row={row} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -110,5 +105,57 @@ export function ExchangeLogsPage() {
       )}
       {data && (page > 0 || data.total > data.size) && <Pagination page={page} size={data.size} total={data.total} onPage={setPage} />}
     </>
+  )
+}
+
+function ExchangeFields({ row }: { row: ExchangeLog }) {
+  const { t, label, dateTime } = useI18n()
+  const count = t.oversight.fieldCount(row.fields.length)
+
+  return (
+    <Dialog>
+      <DialogTrigger render={<Button type="button" variant="outline" />} aria-label={`${t.oversight.viewFields} · ${count}`}>
+        <Braces aria-hidden="true" className="text-brand" />
+        {count}
+        <ChevronRight aria-hidden="true" className="text-muted-foreground" />
+      </DialogTrigger>
+      <DialogContent placement="right" className="gap-6">
+        <DialogIconHeading icon={Braces} title={t.oversight.viewFields} description={t.oversight.fieldsDescription} />
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border bg-muted/30 p-4">
+          <div className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{t.oversight.ministry}</dt>
+            <dd className="mt-1 font-medium wrap-anywhere">{row.ministry}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{t.oversight.direction}</dt>
+            <dd className="mt-1 font-medium">{label(t.oversight.directions, row.direction)}</dd>
+          </div>
+          <div className="col-span-2 min-w-0">
+            <dt className="text-xs text-muted-foreground">{t.oversight.transaction}</dt>
+            <dd className="mt-1 font-mono text-xs wrap-anywhere">{row.transactionId ?? '—'}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{t.oversight.outcome}</dt>
+            <dd className="mt-1">{label(t.oversight.outcomes, row.outcome)}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{t.jobs.col.created}</dt>
+            <dd className="mt-1"><time dateTime={row.createdAt}>{dateTime(row.createdAt)}</time></dd>
+          </div>
+        </dl>
+        <section aria-label={t.oversight.fields} className="shrink-0 overflow-hidden rounded-xl border">
+          <div className="flex items-center justify-between gap-2 border-b bg-muted/50 px-4 py-2.5">
+            <span className="font-mono text-xs font-semibold text-brand">JSON</span>
+            <Badge variant="secondary">{count}</Badge>
+          </div>
+          <pre dir="ltr" className="bg-background p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere">
+            <code>{JSON.stringify({ fields: row.fields }, null, 2)}</code>
+          </pre>
+        </section>
+        <DialogFooter className="-mx-5 mt-auto -mb-5 rounded-none px-5">
+          <DialogClose render={<Button size="lg" variant="outline" />}>{t.common.done}</DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

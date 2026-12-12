@@ -10,6 +10,7 @@ export type Permission =
   | 'PERSON_DATA_VIEW'
   | 'USER_VIEW'
   | 'USER_MANAGE'
+  | 'ROLE_ASSIGN'
   | 'VILLAGE_ASSIGN'
   | 'COMMUNE_ASSIGN'
   | 'TASK_VIEW_ALL'
@@ -40,6 +41,7 @@ export interface UserResponse {
   id: number
   username: string
   fullName: string
+  email?: string | null
   role: Role
   active: boolean
   mustChangePassword?: boolean
@@ -61,7 +63,7 @@ export interface OfficerSummary {
 export interface CreateUserRequest {
   username: string
   fullName: string
-  password: string
+  email: string
   role: Role
 }
 
@@ -80,7 +82,28 @@ export interface ChangePasswordRequest {
   newPassword: string
 }
 
+export interface UpdateUserRequest {
+  fullName?: string
+  email?: string
+  role?: Role
+  communeCodes?: string[]
+}
+
+export interface RoleOption {
+  role: Role
+  permissions: Permission[]
+  assignable: boolean
+}
+
+export interface OfficerTransfer {
+  from: UserResponse
+  to: UserResponse
+  communeCodes: string[]
+  tasksTransferred: number
+}
+
 export type LoginPermission =
+  | 'ROLE_ASSIGN'
   | 'TASK_VIEW'
   | 'TASK_VIEW_ALL'
   | 'TASK_WORK'
@@ -100,7 +123,7 @@ export interface UserDetail {
   communes: CommuneLocation[]
 }
 
-export interface PasswordResetResponse {
+export interface UserCredentialsResponse {
   account: UserDetail
   temporaryPassword: string
 }

@@ -1,15 +1,17 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowLeft, MapPin } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, CircleX, MapPin, Pause, Play, UserRound } from 'lucide-react'
 import { useParams, useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
-import { BiName, DocumentTitle, ErrorState, NativeSelect, PriorityBadge, Textarea } from '@/components/common'
+import { BiName, ErrorState, NativeSelect, Textarea } from '@/components/common'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { TaskDecisionNotice } from '@/components/tasks/TaskDecisionNotice'
+import { TaskHeader } from '@/components/tasks/TaskPageUI'
 import { TaskProgress } from '@/components/tasks/TaskProgress'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogIconHeading } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -20,6 +22,7 @@ import { paths } from '@/lib/access'
 import type { Submission } from '@/types/oversight'
 import type { TaskDetail } from '@/types/tasks'
 import { CLOSE_OUTCOMES, HOLD_REASONS, type VisitTaskAction } from '@/types/visit'
+import { TaskDocuments } from './TaskDocuments'
 import { VisitEditor } from './VisitEditor'
 import { VisitSection } from './VisitFields'
 
@@ -31,7 +34,7 @@ export function OfficerTaskPage() {
 }
 
 function OfficerTask({ id }: { id: string }) {
-  const { t, area, label } = useI18n()
+  const { t, area } = useI18n()
   const { me, can } = useAuth()
   const { data: task, error, isLoading } = useTask(id, true)
   const work = useWorkTask(id)
@@ -47,7 +50,7 @@ function OfficerTask({ id }: { id: string }) {
 
   return (
     <>
-      <Link href={paths.myTasks()} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      <Link href={paths.myTasks()} className="mb-4 inline-flex min-h-8 items-center gap-2 rounded-md text-sm font-medium text-muted-foreground outline-none hover:text-brand focus-visible:ring-2 focus-visible:ring-ring"
         onNavigate={(event) => {
           if (dirty || busy) { event.preventDefault(); if (!busy) setLeaving(true) }
         }}>
@@ -55,32 +58,46 @@ function OfficerTask({ id }: { id: string }) {
       </Link>
       {isLoading ? <Skeleton className="h-96" /> : error || !task ? <ErrorState error={error ?? new Error(t.errors.TASK_NOT_FOUND)} /> : (
         <>
-          <DocumentTitle title={task.taskNumber} />
-          <div className="mb-6 space-y-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-semibold tracking-tight">{task.taskNumber}</h1>
-              <PriorityBadge priority={task.priority} />
-              <Badge variant="secondary">{label(t.oversight.ticketStatus, task.status)}</Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">{label(t.tasks.types, task.type)}</p>
-          </div>
+          <div className="mb-4"><TaskHeader task={task} /></div>
           <div className="mb-4">
             <TaskProgress task={task} hint={ownsTask ? t.visit.progress.hint[task.status as keyof typeof t.visit.progress.hint] : t.visit.notAssigned}>
-              {allows('START') && <Button disabled={busy} onClick={() => work.mutate({ action: 'start' })}>{t.visit.start}</Button>}
-              {allows('RESUME') && <Button disabled={busy} onClick={() => work.mutate({ action: 'resume' })}>{t.visit.resume}</Button>}
-              {allows('HOLD') && <Button variant="secondary" disabled={busy} onClick={() => setDialog('hold')}>{t.visit.hold}</Button>}
-              {allows('HAND_BACK') && <Button variant="outline" disabled={busy} onClick={() => setDialog('hand-back')}>{t.visit.handBack}</Button>}
-              {allows('CLOSE') && <Button variant="outline" className="text-destructive" disabled={busy} onClick={() => setDialog('close')}>{t.visit.close}</Button>}
+              {allows('START') && <Button size="lg" disabled={busy} onClick={() => work.mutate({ action: 'start' })}><Play />{t.visit.start}</Button>}
+              {allows('RESUME') && <Button size="lg" disabled={busy} onClick={() => work.mutate({ action: 'resume' })}><Play />{t.visit.resume}</Button>}
+              {allows('HOLD') && <Button size="lg" variant="secondary" disabled={busy} onClick={() => setDialog('hold')}>{t.visit.hold}</Button>}
+              {allows('HAND_BACK') && <Button size="lg" variant="outline" disabled={busy} onClick={() => setDialog('hand-back')}>{t.visit.handBack}</Button>}
+              {allows('CLOSE') && <Button size="lg" variant="outline" className="text-destructive" disabled={busy} onClick={() => setDialog('close')}>{t.visit.close}</Button>}
             </TaskProgress>
           </div>
           <div className="space-y-4">
+            <TaskDecisionNotice task={task} />
             <VisitSection title={t.tasks.overview}>
-              <p className="font-medium"><BiName en={task.representative.fullNameEn} kh={task.representative.fullNameKh} /></p>
-              {task.location?.commune && <p className="flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="size-4" aria-hidden="true" />{[task.location.village, task.location.commune, task.location.district, task.location.province].filter(Boolean).map(area).join(', ')}</p>}
-              {task.location?.addressText && <p className="text-sm">{task.location.addressText}</p>}
-              {task.reason && <p className="text-sm text-muted-foreground">{task.reason}</p>}
-              {task.recommendedAction && <p className="text-sm">{task.recommendedAction}</p>}
+              <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+                <div className="space-y-2">
+                  <div className="flex items-start gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand">
+                      <UserRound aria-hidden="true" className="size-4" />
+                    </span>
+                    <div className="min-w-0 font-semibold wrap-anywhere">
+                      <BiName en={task.representative.fullNameEn} kh={task.representative.fullNameKh} />
+                    </div>
+                  </div>
+                  {task.location?.commune && (
+                    <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                      <MapPin className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+                      <span>{[task.location.village, task.location.commune, task.location.district, task.location.province].filter(Boolean).map(area).join(' · ')}</span>
+                    </p>
+                  )}
+                  {task.location?.addressText && <p className="text-sm">{task.location.addressText}</p>}
+                </div>
+                {(task.reason || task.recommendedAction) && (
+                  <dl className="space-y-3 rounded-xl border bg-muted/40 p-3 text-sm">
+                    {task.reason && <div><dt className="font-semibold">{t.tasks.reason}</dt><dd className="mt-0.5 text-muted-foreground">{task.reason}</dd></div>}
+                    {task.recommendedAction && <div><dt className="font-semibold">{t.tasks.recommendation}</dt><dd className="mt-0.5">{task.recommendedAction}</dd></div>}
+                  </dl>
+                )}
+              </div>
             </VisitSection>
+            {can('PERSON_DATA_VIEW') && <TaskDocuments task={task} />}
             {task.submissions.length > 0 && ownsTask && <TaskSubmissions task={task} canResend={!!allows('RESEND_SUBMISSION')} />}
             {(editable || (ownsTask && !!task.visit?.submittedAt)) && (
               <VisitEditor task={task} editable={editable} write={write} work={work} onDirty={setDirty} />
@@ -109,6 +126,7 @@ function WorkDialog({ action, work, dirty, onClose, onHandBack }: {
   const [remarks, setRemarks] = useState('')
   const [duplicate, setDuplicate] = useState('')
   const heading = { hold: t.visit.hold, close: t.visit.close, 'hand-back': t.visit.handBack }[action]
+  const icon = { hold: Pause, close: CircleX, 'hand-back': ArrowRightLeft }[action]
   const description = { hold: t.visit.holdDescription, close: t.visit.closeDescription, 'hand-back': t.visit.handBackDescription }[action]
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -131,11 +149,9 @@ function WorkDialog({ action, work, dirty, onClose, onHandBack }: {
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !work.isPending) onClose() }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{heading}</DialogTitle>
-          <DialogDescription>{description} {dirty && action !== 'hold' && t.visit.discardDraft}</DialogDescription>
-        </DialogHeader>
+      <DialogContent className="gap-5 sm:max-w-md">
+        <DialogIconHeading icon={icon} title={heading}
+          description={<>{description} {dirty && action !== 'hold' && t.visit.discardDraft}</>} />
         <form onSubmit={submit} className="space-y-3">
           {action !== 'hand-back' && (
             <div className="space-y-1.5">
@@ -159,8 +175,8 @@ function WorkDialog({ action, work, dirty, onClose, onHandBack }: {
           </div>
           {work.error && work.variables?.action === action && <ErrorState error={work.error} />}
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={work.isPending} onClick={onClose}>{t.common.cancel}</Button>
-            <Button type="submit" variant={action === 'hold' ? 'default' : 'destructive'} disabled={work.isPending || !remarks.trim()}>{work.isPending ? t.common.working : heading}</Button>
+            <Button size="lg" type="button" variant="outline" disabled={work.isPending} onClick={onClose}>{t.common.cancel}</Button>
+            <Button size="lg" type="submit" variant={action === 'hold' ? 'default' : 'destructive'} disabled={work.isPending || !remarks.trim()}>{work.isPending ? t.common.working : heading}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

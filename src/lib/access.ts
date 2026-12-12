@@ -16,6 +16,7 @@ import type { Permission } from '@/types/auth'
  * and new roles or proposed permissions (REFERRAL_UPDATE, AUDIT_VIEW) then work without UI changes.
  */
 export const ROUTES = {
+  profile: { path: '/profile', permission: null, section: 'account' },
   // (referrals): referral work and shared geographic reference data.
   dashboard: { path: '/dashboard', permission: 'REFERRAL_VIEW', section: 'referrals' },
   referrals: { path: '/referrals', permission: 'REFERRAL_VIEW', section: 'referrals' },
@@ -29,7 +30,7 @@ export const ROUTES = {
   exchangeLogs: { path: '/exchange-logs', permission: 'EXCHANGE_LOG_VIEW', section: 'admin' },
   jobs: { path: '/jobs', permission: 'JOB_VIEW', section: 'admin' },
   audit: { path: '/audit', permission: 'AUDIT_VIEW', section: 'admin' },
-} as const satisfies Record<string, { path: `/${string}`; permission: Permission | null; section: 'referrals' | 'admin' }>
+} as const satisfies Record<string, { path: `/${string}`; permission: Permission | null; section: 'account' | 'referrals' | 'admin' }>
 
 export type RouteKey = keyof typeof ROUTES
 export const ROUTE_KEYS = Object.keys(ROUTES) as RouteKey[]
@@ -39,6 +40,7 @@ export const HOME_PATH = ROUTES.dashboard.path
 
 /** Typed links, so a renamed route is a compile error rather than a 404. */
 export const paths = {
+  profile: () => ROUTES.profile.path,
   dashboard: () => ROUTES.dashboard.path,
   myTasks: () => ROUTES.myTasks.path,
   myTask: (id: number | string) => `${ROUTES.myTasks.path}/${id}`,

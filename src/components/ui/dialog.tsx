@@ -5,7 +5,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { XIcon } from "lucide-react"
+import { XIcon, type LucideIcon } from "lucide-react"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -42,9 +42,11 @@ function DialogOverlay({
 function DialogContent({
   className,
   children,
+  placement = "center",
   showCloseButton = true,
   ...props
 }: DialogPrimitive.Popup.Props & {
+  placement?: "center" | "right"
   showCloseButton?: boolean
 }) {
   return (
@@ -53,7 +55,10 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full overflow-y-auto wrap-anywhere *:min-w-0 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed z-50 w-full gap-4 overflow-y-auto wrap-anywhere bg-popover text-sm text-popover-foreground outline-none *:min-w-0",
+          placement === "right"
+            ? "inset-y-0 right-0 flex max-w-lg flex-col border-s p-5 shadow-xl motion-safe:duration-200 motion-safe:data-open:animate-in motion-safe:data-open:slide-in-from-right motion-safe:data-closed:animate-out motion-safe:data-closed:slide-out-to-right"
+            : "top-1/2 left-1/2 grid max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl p-4 ring-1 ring-foreground/10 duration-100 sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
@@ -146,6 +151,20 @@ function DialogDescription({
   )
 }
 
+function DialogIconHeading({ icon: Icon, title, description }: { icon: LucideIcon; title: string; description: React.ReactNode }) {
+  return (
+    <DialogHeader className="flex-row items-start gap-3 pe-8">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
+        <Icon aria-hidden="true" className="size-5" />
+      </span>
+      <div className="min-w-0 space-y-1">
+        <DialogTitle className="pe-0 text-lg font-semibold">{title}</DialogTitle>
+        <DialogDescription>{description}</DialogDescription>
+      </div>
+    </DialogHeader>
+  )
+}
+
 export {
   Dialog,
   DialogClose,
@@ -153,6 +172,7 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogIconHeading,
   DialogOverlay,
   DialogPortal,
   DialogTitle,

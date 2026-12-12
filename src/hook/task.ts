@@ -5,8 +5,10 @@ import { ApiError, errorMessage } from '@/lib/api'
 import { prepareImage } from '@/lib/images'
 import { oversightService } from '@/service/oversight.service'
 import { taskService, type TaskAssignment, type TaskListOptions } from '@/service/task.service'
+import type { TaskDocumentType } from '@/types/tasks'
 import { VISIT_LIMITS, VISIT_PHOTO_TYPES, type VisitForm, type VisitResponse, type VisitTaskAction } from '@/types/visit'
 
+const summaryKey = ['tasks', 'summary'] as const
 const listKey = ['tasks', 'list'] as const
 const detailKey = (id: string) => ['tasks', 'detail', id] as const
 const visitKey = (id: string) => ['tasks', 'visit', id] as const
@@ -14,6 +16,19 @@ const photoKey = (id: string) => ['tasks', 'visit-photo', id] as const
 
 export function useTasks(options: TaskListOptions, enabled = true) {
   return useQuery({ queryKey: [...listKey, options], queryFn: enabled ? () => taskService.list(options) : skipToken })
+}
+
+export function useTaskSummary() {
+  return useQuery({ queryKey: summaryKey, queryFn: taskService.summary })
+}
+
+export function useTaskDocument(id: string, type: TaskDocumentType) {
+  return useQuery({
+    queryKey: ['tasks', 'document', id, type],
+    queryFn: ({ signal }) => taskService.document(id, type, signal),
+    gcTime: 0,
+    retry: false,
+  })
 }
 
 export function useTask(id: string, watchSubmissions = false) {
@@ -33,6 +48,7 @@ export function useAssignTask(id: string) {
       toast.success(i18n().t.tasks.assigned)
       await Promise.all([
         client.invalidateQueries({ queryKey: listKey }),
+        client.invalidateQueries({ queryKey: summaryKey }),
         client.invalidateQueries({ queryKey: detailKey(id) }),
         client.invalidateQueries({ queryKey: ['commune-coverage'] }),
         client.invalidateQueries({ queryKey: ['oversight-dashboard'] }),
@@ -100,6 +116,7 @@ function refreshTask(client: QueryClient, id: string) {
   return Promise.all([
     client.invalidateQueries({ queryKey: detailKey(id) }),
     client.invalidateQueries({ queryKey: listKey }),
+    client.invalidateQueries({ queryKey: summaryKey }),
     client.invalidateQueries({ queryKey: ['oversight-dashboard'] }),
     client.invalidateQueries({ queryKey: ['commune-coverage'] }),
   ])

@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { i18n } from '@/i18n'
 import { ApiError, errorMessage } from '@/lib/api'
 import { officerService, type OfficerFilters } from '@/service/officer.service'
-import type { CreateUserRequest, UserDetail } from '@/types/auth'
+import type { CreateUserRequest, UpdateUserRequest, UserDetail } from '@/types/auth'
 
 const listKey = ['officers'] as const
 const coverageKey = ['commune-coverage'] as const
@@ -11,6 +11,14 @@ const detailKey = (id: number) => ['officer', id] as const
 
 export function useOfficers(filters: OfficerFilters) {
   return useQuery({ queryKey: [...listKey, filters], queryFn: () => officerService.list(filters) })
+}
+
+export function useActiveOfficers() {
+  return useQuery({ queryKey: [...listKey, 'active-officers'], queryFn: officerService.activeOfficers })
+}
+
+export function useAssignableRoles() {
+  return useQuery({ queryKey: ['officer-roles'], queryFn: officerService.roles })
 }
 
 export function useOfficer(id: number) {
@@ -37,7 +45,6 @@ export function useCreateOfficer() {
       void client.invalidateQueries({ queryKey: ['users'] })
       return client.invalidateQueries({ queryKey: listKey })
     },
-    onError: (error) => toast.error(errorMessage(error)),
   })
 }
 
@@ -71,6 +78,7 @@ export function useChangeOfficer(id: number) {
       client.setQueryData(detailKey(id), detail)
       await Promise.all([
         client.invalidateQueries({ queryKey: coverageKey }),
+        ...invalidateTaskAssignments(client),
         client.invalidateQueries({ queryKey: ['referrals'] }),
         client.invalidateQueries({ queryKey: ['village-assignments'] }),
         ...(change.action === 'active' ? [
@@ -80,6 +88,50 @@ export function useChangeOfficer(id: number) {
       ])
     },
     onError: (error) => toast.error(errorMessage(error)),
+  })
+}
+
+function invalidateTaskAssignments(client: ReturnType<typeof useQueryClient>) {
+  return [
+    client.invalidateQueries({ queryKey: ['tasks', 'list'] }),
+    client.invalidateQueries({ queryKey: ['tasks', 'detail'] }),
+    client.invalidateQueries({ queryKey: ['tasks', 'summary'] }),
+    client.invalidateQueries({ queryKey: ['oversight-dashboard'] }),
+  ]
+}
+
+export function useUpdateOfficer(id: number) {
+  const client = useQueryClient()
+  return useMutation({
+    scope: { id: `officer-${id}` },
+    mutationFn: (body: UpdateUserRequest) => officerService.update(id, body),
+    onSuccess: async (detail, body) => {
+      await client.cancelQueries({ queryKey: detailKey(id) })
+      client.setQueryData(detailKey(id), detail)
+      toast.success(i18n().t.user.updated)
+      await Promise.all([
+        client.invalidateQueries({ queryKey: listKey }),
+        client.invalidateQueries({ queryKey: coverageKey }),
+        ...(body.fullName || body.communeCodes || body.role ? invalidateTaskAssignments(client) : []),
+      ])
+    },
+  })
+}
+
+export function useTransferOfficer(id: number) {
+  const client = useQueryClient()
+  return useMutation({
+    scope: { id: `officer-${id}` },
+    mutationFn: (toOfficerId: number) => officerService.transfer(id, toOfficerId),
+    onSuccess: async ({ to }) => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: detailKey(id) }),
+        client.invalidateQueries({ queryKey: detailKey(to.id) }),
+        client.invalidateQueries({ queryKey: listKey }),
+        client.invalidateQueries({ queryKey: coverageKey }),
+        ...invalidateTaskAssignments(client),
+      ])
+    },
   })
 }
 

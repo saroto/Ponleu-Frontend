@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { X } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { ErrorState, NativeSelect } from '@/components/common'
 import type { LocationValue } from '@/components/LocationPicker'
 import { useGeographyCommunes, useGeographyDistricts, useGeographyProvinces } from '@/hook/geography'
@@ -41,5 +44,36 @@ export function CommunePicker({ value, onChange, includeCommune = false }: {
       </div>
       {error && <ErrorState error={error} />}
     </div>
+  )
+}
+
+export function CommuneSelection({ selected, onChange, disabled }: {
+  selected: Area[]
+  onChange: (communes: Area[]) => void
+  disabled: boolean
+}) {
+  const { t, area } = useI18n()
+  const [location, setLocation] = useState<LocationValue>({})
+
+  return (
+    <fieldset disabled={disabled} className="space-y-2">
+      <CommunePicker includeCommune value={location} onChange={(value, commune) => {
+        setLocation({ ...value, communeCode: undefined })
+        if (commune && !selected.some(({ code }) => code === commune.code)) onChange([...selected, commune])
+      }} />
+      {!!selected.length && (
+        <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">
+          {selected.map((commune) => (
+            <Badge key={commune.code} variant="secondary">
+              {area(commune)} · {commune.code}
+              <button type="button" aria-label={t.user.revoke(area(commune))} className="rounded-sm p-0.5 hover:bg-foreground/10"
+                onClick={() => onChange(selected.filter(({ code }) => code !== commune.code))}>
+                <X className="size-3" />
+              </button>
+            </Badge>
+          ))}
+        </div>
+      )}
+    </fieldset>
   )
 }

@@ -2,6 +2,15 @@ import type { Priority, ReferralStatus } from '@/types/referrals'
 
 // Dates, place names and enum labels depend on the language: see useI18n() in @/i18n.
 
+/** "Chea Sovann" -> "CS". */
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toUpperCase())
+    .join('')
+
 /** "PENDING_REVIEW" -> "Pending review". Fallback for enum values the dictionaries don't know yet. */
 export const humanize = (value?: string | null) =>
   value ? value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ') : '—'

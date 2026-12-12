@@ -182,7 +182,7 @@ async function withSession<T>(sendRequest: () => Promise<T>): Promise<T> {
 }
 
 /** GET a binary resource (e.g. an evidence photo) with the access token; refreshes once on 401. */
-async function fetchBlob(path: string): Promise<Blob> {
+async function fetchBlob(path: string, signal?: AbortSignal): Promise<Blob> {
   return withSession(async () => {
     if (MOCK_API) {
       const { handleBlob } = await import('ponleu-mock')
@@ -192,6 +192,7 @@ async function fetchBlob(path: string): Promise<Blob> {
     }
     const res = await axiosClient.get<Blob>(path, {
       responseType: 'blob',
+      signal,
       validateStatus: () => true,
     })
     if (res.status < 200 || res.status >= 300) {

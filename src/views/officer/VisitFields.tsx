@@ -169,5 +169,5 @@ function Choice<T extends string>({ title, value, options, labels, onValue, requ
 }
 
 export function VisitSection({ title, children }: { title: string; children: ReactNode }) {
-  return <Card><CardHeader><CardTitle>{title}</CardTitle></CardHeader><CardContent className="space-y-4">{children}</CardContent></Card>
+  return <Card><CardHeader className="border-b"><CardTitle><h2>{title}</h2></CardTitle></CardHeader><CardContent className="space-y-4">{children}</CardContent></Card>
 }

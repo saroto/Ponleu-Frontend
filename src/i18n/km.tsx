@@ -40,6 +40,7 @@ export const km: Dictionary = {
   },
 
   nav: {
+    profile: 'ប្រវត្តិរូបរបស់ខ្ញុំ',
     tasks: 'កិច្ចការ',
     myTasks: 'កិច្ចការរបស់ខ្ញុំ',
     submissions: 'ការផ្ញើទៅក្រសួង',
@@ -107,6 +108,10 @@ export const km: Dictionary = {
   },
 
   geography: {
+    description: 'រកមើលរាជធានី ខេត្ត ក្រុង ស្រុក ខណ្ឌ និងឃុំ សង្កាត់តាមឈ្មោះ ឬលេខកូដ។',
+    clearSearch: 'សម្អាតការស្វែងរកទីតាំង',
+    loadingCoverage: 'កំពុងផ្ទុកព័ត៌មានមន្ត្រីប្រចាំឃុំ ឬសង្កាត់…',
+    noCoverage: 'មិនមានព័ត៌មានអំពីមន្ត្រីប្រចាំឃុំ ឬសង្កាត់នេះទេ។',
     provinces: 'រាជធានី និងខេត្ត',
     districts: 'ក្រុង ស្រុក និងខណ្ឌ',
     communes: 'ឃុំ និងសង្កាត់',
@@ -329,6 +334,22 @@ export const km: Dictionary = {
   },
 
   user: {
+    accountActions: 'សកម្មភាពគណនី',
+    accountDetails: 'ព័ត៌មានគណនី',
+    passwordChangePending: 'ត្រូវប្តូរពាក្យសម្ងាត់',
+    passwordFirstSignIn: 'អ្នកប្រើប្រាស់ត្រូវជ្រើសរើសពាក្យសម្ងាត់ថ្មីនៅពេលចូលប្រើ។',
+    edit: 'កែព័ត៌មានអ្នកប្រើប្រាស់',
+    email: 'អ៊ីមែល',
+    updated: 'បានកែព័ត៌មានអ្នកប្រើប្រាស់។',
+    changeRole: 'ប្តូរតួនាទី',
+    chooseRole: 'ជ្រើសរើសតួនាទី',
+    transfer: 'ប្រគល់ការងារ',
+    replacementOfficer: 'មន្ត្រីទទួលបន្ត',
+    noReplacement: 'គ្មានមន្ត្រីសកម្មផ្សេងទៀត',
+    transferWarning: (from, to) => `ចាត់តាំងឃុំ និងកិច្ចការកំពុងដំណើរការទាំងអស់របស់ ${from} ឱ្យ ${to}? គណនីរបស់ ${from} នឹងត្រូវផ្អាក និងចាកចេញពីប្រព័ន្ធ។`,
+    transferComplete: 'បានប្រគល់ការងារ',
+    transferResult: (to, n) => `បានប្រគល់កិច្ចការ ${n} ឱ្យ ${to}។`,
+    transferCommunes: 'ឃុំដែលចាត់តាំងឱ្យមន្ត្រីទទួលបន្ត',
     back: 'ត្រឡប់ទៅអ្នកប្រើប្រាស់',
     assignedCommunes: (n) => `ឃុំដែលបានចាត់តាំង (${n})`,
     noCommunes: 'មិនទាន់មានឃុំចាត់តាំងនៅឡើយទេ។',
@@ -408,12 +429,24 @@ export const km: Dictionary = {
       nextRun: 'ដំណើរការបន្ទាប់',
     },
     retry: 'សាកម្តងទៀត',
+    retryTitle: (id) => `សាកល្បងការងារ #${id} ម្តងទៀត?`,
+    retryDescription: 'ការងារនេះនឹងត្រូវដាក់ក្នុងជួរដើម្បីដំណើរការម្តងទៀត។',
+    viewDetails: (id) => `មើលព័ត៌មានលម្អិតនៃការងារ #${id}`,
+    detailsTitle: (id) => `ការងារ #${id}`,
+    detailsSnapshot: 'កំពុងបង្ហាញព័ត៌មានលម្អិតនៃការងារនៅពេលអ្នកបានបើកផ្ទាំងនេះ។',
+    noError: 'គ្មានកំហុសដែលបានកត់ត្រា។',
     attemptsUsed: (used, max) => `បានព្យាយាម ${used} ក្នុងចំណោម ${max} ដង`,
   },
 
   visit: visitKm,
 
   tasks: {
+    communeCountScope: 'ចំនួននេះរាប់បញ្ចូលកិច្ចការដែលអ្នកអាចមើលឃើញក្នុងឃុំរបស់អ្នក។',
+    dataUpdated: 'ទិន្នន័យពីក្រសួងត្រូវបានធ្វើបច្ចុប្បន្នភាព',
+    personDocuments: 'រូបថត និងអត្តសញ្ញាណប័ណ្ណ',
+    personDocumentPreview: 'រូបភាពមានសញ្ញាសម្គាល់ពីក្រសួងការងារ។',
+    documentMissing: 'មិនបានទទួលរូបភាពពីក្រសួងការងារ។',
+    documentTypes: { PHOTO: 'រូបថត', NATIONAL_ID_FRONT: 'ផ្នែកខាងមុខនៃអត្តសញ្ញាណប័ណ្ណ', NATIONAL_ID_BACK: 'ផ្នែកខាងក្រោយនៃអត្តសញ្ញាណប័ណ្ណ' },
     description: 'ពិនិត្យកិច្ចការនៅគ្រប់ឃុំ និងចាត់តាំងកិច្ចការឱ្យមន្ត្រី។',
     all: 'កិច្ចការទាំងអស់',
     queue: 'កិច្ចការមិនទាន់ចាត់តាំង',
@@ -515,6 +548,8 @@ export const km: Dictionary = {
     directions: { INBOUND: 'ចូល', OUTBOUND: 'ចេញ' },
     outcomes: { ACCEPTED: 'បានទទួល', DUPLICATE: 'ស្ទួន', REJECTED: 'បានបដិសេធ', SENT: 'បានផ្ញើ', FAILED: 'បរាជ័យ' },
     fields: 'វាលទិន្នន័យ',
+    viewFields: 'មើលវាលទិន្នន័យ',
+    fieldsDescription: 'ឈ្មោះវាលទិន្នន័យដែលបានកត់ត្រាសម្រាប់ការផ្លាស់ប្តូរនេះ។',
     fieldCount: (n) => `វាលទិន្នន័យ ${n}`,
     noExchanges: 'គ្មានការផ្លាស់ប្តូរដែលត្រូវនឹងតម្រងនេះទេ។',
     noSubmissions: 'គ្មានការផ្ញើដែលបរាជ័យត្រូវនឹងតម្រងនេះទេ។',
@@ -562,6 +597,9 @@ export const km: Dictionary = {
   },
 
   errors: {
+    EMAIL_TAKEN: 'អ៊ីមែលនេះត្រូវបានប្រើរួចហើយ។',
+    OFFICER_HAS_OPEN_TASKS: 'សូមបញ្ចប់ ឬប្រគល់កិច្ចការកំពុងដំណើរការរបស់មន្ត្រីនេះជាមុន។',
+    TRANSFER_TO_SAME_OFFICER: 'សូមជ្រើសរើសមន្ត្រីផ្សេងសម្រាប់ទទួលការងារ។',
     generic: 'មានបញ្ហាកើតឡើង',
     network: 'មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេបានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្តងទៀត។',
     fileLoad: 'មិនអាចផ្ទុកឯកសារបានទេ',
@@ -661,6 +699,7 @@ export const km: Dictionary = {
     COMMUNITY_SUBMISSION: 'ដាក់ស្នើដោយសហគមន៍',
   },
   permission: {
+    ROLE_ASSIGN: 'ប្តូរតួនាទីអ្នកប្រើប្រាស់',
     REFERRAL_VIEW: 'មើលការបញ្ជូនបន្ត',
     REFERRAL_VIEW_ALL: 'មើលការបញ្ជូនបន្តទាំងអស់',
     PERSON_DATA_VIEW: 'មើលទិន្នន័យផ្ទាល់ខ្លួន',
