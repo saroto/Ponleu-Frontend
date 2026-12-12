@@ -28,3 +28,11 @@ export function useGeographyCommunes(districtCode?: string) {
     staleTime,
   })
 }
+
+export function useGeographyVillages(communeCode?: string) {
+  return useQuery({
+    queryKey: [...key, 'villages', communeCode],
+    queryFn: communeCode ? () => geographyService.getVillages(communeCode) : skipToken,
+    staleTime,
+  })
+}

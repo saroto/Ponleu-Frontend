@@ -1030,6 +1030,11 @@ function route(method: string, path: string, query: Query, body: Body, token: st
     const districtCode = query['filter[districtCode]']
     return geographyPage([...communes.values()].filter((commune) => commune.districtCode === districtCode))
   }
+  if (method === 'GET' && path === '/villages') {
+    const communeCode = query['filter[communeCode]']
+    if (!communeCode || !/^\d{6}$/.test(communeCode)) throw invalid('filter[communeCode]', 'must be a valid commune code')
+    return ok([...villages.values()].filter((village) => village.communeCode === communeCode && village.status === 'VALID').map(area).sort(byName))
+  }
   if (method === 'GET' && path === '/geography/provinces') return ok([...provinces.values()].map(area).sort(byName))
   let g = m(/^\/geography\/provinces\/(\d{2})\/districts$/)
   if (method === 'GET' && g) {

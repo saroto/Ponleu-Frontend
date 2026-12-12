@@ -7,11 +7,12 @@ import { Label } from '@/components/ui/label'
 import { COUNTRIES } from '@/constants/countries'
 import { useI18n } from '@/i18n'
 import { countryName, humanize } from '@/lib/format'
-import type { TaskType } from '@/types/tasks'
+import type { TaskDetail, TaskType } from '@/types/tasks'
 import {
   DISABILITY_LEVELS, MARITAL_STATUSES, RELATIONSHIPS, RETURN_REASONS, SEXES, SKILL_CODES, SKILL_LEVELS, VISIT_EMPLOYMENT_STATUSES, VISIT_LIMITS, VITAL_STATUSES,
   type JobPreferences, type VisitAddress, type VisitForm, type VisitMember, type VisitSkill,
 } from '@/types/visit'
+import { VisitLocationFields } from './VisitLocationFields'
 
 const blankAddress: VisitAddress = { provinceCode: null, districtCode: null, communeCode: null, villageCode: null, line1: null }
 const blankMember: VisitMember = {
@@ -29,11 +30,12 @@ const countryLabels = {
 const nationalIdPattern = '[A-Za-z0-9._\\-]{1,64}'
 const householdPattern = '[A-Za-z0-9._\\-]{1,64}'
 
-export function VisitFields({ form, setForm, editable, taskType, nationalIdLocked, householdFound, referralAllowed, referralReasonError }: {
+export function VisitFields({ form, setForm, editable, taskType, taskLocation, nationalIdLocked, householdFound, referralAllowed, referralReasonError }: {
   form: VisitForm
   setForm: (form: VisitForm) => void
   editable: boolean
   taskType: TaskType
+  taskLocation: TaskDetail['location']
   nationalIdLocked: boolean
   householdFound: boolean
   referralAllowed: boolean
@@ -48,7 +50,6 @@ export function VisitFields({ form, setForm, editable, taskType, nationalIdLocke
   const returnReasons: readonly string[] = returnee.returnReason && !RETURN_REASONS.some((reason) => reason === returnee.returnReason)
     ? [...RETURN_REASONS, returnee.returnReason] : RETURN_REASONS
   const updateReturnee = (changes: Partial<VisitForm['returnee']>) => setForm({ ...form, returnee: { ...returnee, ...changes } })
-  const updateAddress = (key: keyof VisitAddress, value: string | null) => updateReturnee({ address: { ...address, [key]: value } })
   const updateHousehold = (value: VisitForm['household']) => setForm({ ...form, household: value })
   const updateMember = (index: number, changes: Partial<VisitMember>) => updateHousehold({
     ...household, members: household.members.map((member, row) => row === index ? { ...member, ...changes } : member),
@@ -76,13 +77,9 @@ export function VisitFields({ form, setForm, editable, taskType, nationalIdLocke
           <Choice title={t.visit.lastJob} value={returnee.lastJob ?? null} options={SKILL_CODES} labels={t.visit.values}
             onValue={(lastJob) => updateReturnee({ lastJob })} />
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <TextField title={t.visit.provinceCode} value={address.provinceCode} inputMode="numeric" pattern="[0-9]{2}" maxLength={2} onValue={(value) => updateAddress('provinceCode', value)} />
-          <TextField title={t.visit.districtCode} value={address.districtCode} inputMode="numeric" pattern="[0-9]{4}" maxLength={4} onValue={(value) => updateAddress('districtCode', value)} />
-          <TextField title={t.visit.communeCode} value={address.communeCode} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} onValue={(value) => updateAddress('communeCode', value)} />
-          <TextField title={t.visit.villageCode} value={address.villageCode} inputMode="numeric" pattern="[0-9]{8}" maxLength={8} onValue={(value) => updateAddress('villageCode', value)} />
-        </div>
-        <TextField title={t.visit.address} value={address.line1} maxLength={500} onValue={(value) => updateAddress('line1', value)} />
+        <VisitLocationFields address={address} taskLocation={taskLocation} onChange={(address) => updateReturnee({ address })} />
+        <TextField title={t.visit.address} value={address.line1} maxLength={500}
+          onValue={(line1) => updateReturnee({ address: { ...address, line1 } })} />
       </VisitSection>
 
       <VisitSection title={t.tasks.household}>

@@ -17,4 +17,5 @@ export const geographyService = {
   getProvinces: () => getAreas('/provinces'),
   getDistricts: (provinceCode: string) => getAreas('/districts', { 'filter[provinceCode]': provinceCode }),
   getCommunes: (districtCode: string) => getAreas('/communes', { 'filter[districtCode]': districtCode }),
+  getVillages: (communeCode: string) => getAreas('/villages', { 'filter[communeCode]': communeCode }),
 }
