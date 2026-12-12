@@ -12,7 +12,7 @@ import { useAuth } from '@/hook/auth'
 import { useFailedSubmissions, useResendSubmission } from '@/hook/oversight'
 import { useI18n } from '@/i18n'
 import type { SubmissionFilters } from '@/service/oversight.service'
-import { MINISTRIES, type Submission } from '@/types/oversight'
+import { SUBMISSION_MINISTRIES, type Submission } from '@/types/oversight'
 
 export function SubmissionsPage() {
   const { t, dateTime } = useI18n()
@@ -43,7 +43,7 @@ export function SubmissionsPage() {
           <Label htmlFor="submission-ministry">{t.oversight.ministry}</Label>
           <NativeSelect id="submission-ministry" name="ministry" className="block w-full">
             <option value="">{t.oversight.allMinistries}</option>
-            {MINISTRIES.map((ministry) => <option key={ministry}>{ministry}</option>)}
+            {SUBMISSION_MINISTRIES.map((ministry) => <option key={ministry}>{ministry}</option>)}
           </NativeSelect>
         </div>
         <div className="grid min-w-0 gap-1.5">

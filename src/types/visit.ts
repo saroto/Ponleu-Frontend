@@ -1,4 +1,6 @@
-import type { EmploymentStatus } from './referrals'
+import type { IdpoorStanding } from './tasks'
+
+export const VISIT_EMPLOYMENT_STATUSES = ['EMPLOYED', 'UNEMPLOYED'] as const
 
 export const HOLD_REASONS = ['CANNOT_CONTACT', 'NOT_AT_ADDRESS', 'NEEDS_ANOTHER_VISIT', 'OTHER'] as const
 export const CLOSE_OUTCOMES = ['NOT_FOUND', 'MOVED_AWAY', 'DECEASED', 'REFUSED', 'DUPLICATE', 'NO_VISIT_NEEDED'] as const
@@ -12,7 +14,11 @@ export const SKILL_CODES = [
   'COOK', 'HAIRDRESSER', 'SECURITY_GUARD', 'DOMESTIC_WORKER', 'FARM_WORKER', 'FISHER', 'OTHER',
 ] as const
 
-export const VISIT_LIMITS = { members: 30, skills: 10, photoBytes: 5 * 1024 * 1024 } as const
+export const SKILL_LEVELS = ['BASIC', 'INTERMEDIATE', 'ADVANCED'] as const
+export const RETURN_REASONS = ['JOB_LOSS', 'CONTRACT_ENDED', 'BORDER_CONFLICT', 'DEPORTED', 'FAMILY_REASONS', 'OTHER'] as const
+export type SkillCode = (typeof SKILL_CODES)[number]
+
+export const VISIT_LIMITS = { members: 30, skills: 10, preferences: 5, travelKm: 500, referralReason: 1000, photoBytes: 5 * 1024 * 1024 } as const
 export const VISIT_PHOTO_TYPES = ['image/jpeg', 'image/png'] as const
 
 export interface VisitAddress {
@@ -20,7 +26,7 @@ export interface VisitAddress {
   districtCode: string | null
   communeCode: string | null
   villageCode: string | null
-  addressText: string | null
+  line1: string | null
 }
 
 export interface VisitMember {
@@ -36,35 +42,45 @@ export interface VisitMember {
 }
 
 export interface VisitSkill {
-  code: (typeof SKILL_CODES)[number]
+  code: SkillCode
   otherText: string | null
   yearsExperience: number | null
+  level: (typeof SKILL_LEVELS)[number] | null
+  learnedIn: string | null
+  certified: boolean | null
+}
+
+export interface JobPreferences {
+  wantsWorkAs: SkillCode[]
+  availableFrom: string | null
+  maxTravelKm: number | null
 }
 
 export interface VisitForm {
   returnee: {
     nationalId: string | null
-    employmentStatus: EmploymentStatus | null
+    employmentStatus: (typeof VISIT_EMPLOYMENT_STATUSES)[number] | null
     phone: string | null
     address: VisitAddress | null
+    returnFrom: string | null
+    returnReason: string | null
+    lastJob: SkillCode | null
   }
   household: { householdId: string | null; members: VisitMember[] }
   skills: VisitSkill[]
+  jobPreferences: JobPreferences | null
+  idpoorReferral: { reason: string } | null
   notes: string | null
 }
 
 export interface VisitResponse {
   form: VisitForm
-  idpoorDataFound: boolean
+  householdFound: boolean
+  idpoor: IdpoorStanding
   savedAt: string | null
   submittedAt: string | null
   hasPhoto: boolean
   warnings: string[]
-}
-
-export interface VisitHouseholdLookup {
-  household: VisitForm['household']
-  communeCode: string | null
 }
 
 export type VisitTaskAction =

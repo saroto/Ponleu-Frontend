@@ -23,7 +23,7 @@ import type {
 } from '@/types/auth'
 import type { Area, VillageArea, VillageLocation } from '@/types/geography'
 import { OVERSIGHT_JOB_TYPES, type JobStatus, type JobView } from '@/types/jobs'
-import type { ExchangeLog, OversightDashboard, Submission } from '@/types/oversight'
+import type { ExchangeLog, OfficerStats, OversightDashboard, Submission } from '@/types/oversight'
 import type { ReferralStats } from '@/types/referral-workflow'
 import {
   PRIORITIES,
@@ -64,6 +64,8 @@ interface UserRow {
   createdAt: string
   sessionVersion?: number
   mustChangePassword?: boolean
+  suspendedAt?: string | null
+  suspensionReason?: string | null
 }
 interface VillageRow extends VillageArea {
   communeCode: string
@@ -243,8 +245,8 @@ const ALL_PERMISSIONS: Permission[] = [
 ]
 const permissionsOf = (role: Role): Permission[] =>
   role === 'OFFICER'
-    ? ['REFERRAL_VIEW', 'PERSON_DATA_VIEW', 'REFERRAL_UPDATE']
-    : ALL_PERMISSIONS.filter((p) => p !== 'PERSON_DATA_VIEW')
+    ? ['REFERRAL_VIEW', 'PERSON_DATA_VIEW', 'REFERRAL_UPDATE', 'OWN_STATS_VIEW']
+    : [...ALL_PERMISSIONS.filter((p) => p !== 'PERSON_DATA_VIEW'), ...(role === 'SUPER_ADMIN' ? ['ROLE_ASSIGN' as const] : [])]
 const canManage = (actor: Role, target: Role) =>
   actor === 'SUPER_ADMIN' ? target !== 'SUPER_ADMIN' : actor === 'ADMIN' ? target === 'OFFICER' : false
 
@@ -271,6 +273,9 @@ const ERRORS = {
   VALIDATION_FAILED: [400, 'Request validation failed'],
   UNAUTHENTICATED: [401, 'Authentication is required'],
   INVALID_CREDENTIALS: [401, 'Invalid username or password'],
+  ACCOUNT_SUSPENDED: [403, 'Your account is suspended. Ask an administrator to restore it.'],
+  USER_ALREADY_SUSPENDED: [409, 'The account is already suspended'],
+  USER_NOT_SUSPENDED: [409, 'The account is already active'],
   PASSWORD_CHANGE_REQUIRED: [403, 'Change your temporary password to continue'],
   PASSWORD_UNCHANGED: [400, 'Choose a password different from the temporary password'],
   CURRENT_PASSWORD_INCORRECT: [400, 'The current password is not correct'],
@@ -537,6 +542,8 @@ function seed(): Db {
       user(3, 'officer.sovann', 'Chea Sovann', 'OFFICER'),
       user(4, 'officer.malis', 'Long Malis', 'OFFICER'),
       user(5, 'officer.vichea', 'Prak Vichea', 'OFFICER'),
+      { ...user(6, 'officer.1208.old', 'Former Officer Saen Sokh', 'OFFICER'), active: false,
+        suspendedAt: t, suspensionReason: 'Handed over to Officer Saen Sokh' },
     ],
     officerVillages: [],
     referrals: [],
@@ -547,7 +554,7 @@ function seed(): Db {
       IDPOOR: [{ id: 2, serviceName: 'assessment-status', lastCursor: null, lastSuccessfulSync: null, lastAttemptAt: null, consecutiveFailures: 0, lastError: null }],
     },
     audit: [],
-    seq: { user: 5, referral: 0, job: 0, audit: 0 },
+    seq: { user: 6, referral: 0, job: 0, audit: 0 },
   }
   // officer.sovann covers Banteay Meanchey communes; officer.malis covers the first Battambang + Siem Reap communes.
   const assign = (officerId: number, communePrefix: string) =>
@@ -676,6 +683,8 @@ const userResponse = (u: UserRow): UserResponse => ({
   email: u.email ?? `${u.username}@example.com`,
   role: u.role,
   active: u.active,
+  suspendedAt: u.suspendedAt ?? null,
+  suspensionReason: u.suspensionReason ?? null,
   mustChangePassword: u.mustChangePassword ?? false,
   createdAt: u.createdAt,
 })
@@ -701,7 +710,7 @@ function scopeOf(userId: number) {
 }
 
 function taskPermissions(role: Role): LoginPermission[] {
-  if (role === 'OFFICER') return ['TASK_VIEW', 'TASK_WORK', 'PERSON_DATA_VIEW']
+  if (role === 'OFFICER') return ['TASK_VIEW', 'TASK_WORK', 'PERSON_DATA_VIEW', 'OWN_STATS_VIEW']
   const permissions: LoginPermission[] = [
     'TASK_VIEW', 'TASK_VIEW_ALL', 'TASK_ASSIGN', 'DASHBOARD_VIEW', 'EXCHANGE_LOG_VIEW',
     'USER_VIEW', 'USER_MANAGE', 'COMMUNE_ASSIGN', 'JOB_VIEW', 'JOB_RETRY',
@@ -717,6 +726,7 @@ function communeUserDetail(u: UserRow): UserDetail {
 /** Route -> required permission, same order as SecurityConfig (plus the proposed routes). */
 function requiredPermission(method: string, path: string): Permission | null {
   if (path === '/dashboard') return 'DASHBOARD_VIEW'
+  if (path === '/dashboard/me') return 'OWN_STATS_VIEW'
   if (path === '/exchange-logs') return 'EXCHANGE_LOG_VIEW'
   if (path === '/jobs' || path === '/submissions') return 'JOB_VIEW'
   if (/^\/(jobs|submissions)\/\d+\/(retry|resend)$/.test(path)) return 'JOB_RETRY'
@@ -764,6 +774,27 @@ function reassignOpenTasks(communeCodes: Set<string>, fromOfficer: number | null
   }
 }
 
+function changeMockSuspension(user: UserRow, suspend: boolean, reason: string | null = null) {
+  const counts = { tasksReassigned: 0, tasksWaiting: 0, tasksPickedUp: 0 }
+  if (user.active !== suspend) return counts
+  user.active = !suspend
+  user.suspendedAt = suspend ? now() : null
+  user.suspensionReason = suspend ? reason : null
+  if (suspend) {
+    user.sessionVersion = (user.sessionVersion ?? 0) + 1
+    const owned = db.referrals.filter((task) => task.officerId === user.id && !isClosed(task.status))
+    reassignOpenTasks(new Set(owned.map(({ communeCode }) => communeCode)), user.id)
+    counts.tasksWaiting = owned.filter(({ officerId }) => officerId == null).length
+    counts.tasksReassigned = owned.length - counts.tasksWaiting
+  } else if (user.role === 'OFFICER') {
+    const scope = scopeOf(user.id).communeCodes
+    const waiting = db.referrals.filter((task) => task.officerId == null && !isClosed(task.status) && scope.has(task.communeCode))
+    reassignOpenTasks(scope, null)
+    counts.tasksPickedUp = waiting.filter(({ officerId }) => officerId === user.id).length
+  }
+  return counts
+}
+
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
@@ -783,6 +814,8 @@ function oversightData() {
         { taskId: 1, summary: { id: 2, ministry: 'IDPOOR', transactionId: 'MOCK-IDPOOR-1', status: 'SENT', response: 'Accepted', lastError: null, sentAt: createdAt } },
       ],
       exchanges: [
+        { direction: 'INBOUND', ministry: 'MOSVY', transactionId: 'MOCK-MOSVY-1', recordReference: 'MOCK-SHOCK-1', fields: ['eventId', 'eventType', 'occurredOn', 'areaId'], outcome: 'ACCEPTED', createdAt },
+        { direction: 'INBOUND', ministry: 'MOI', transactionId: 'MOCK-MOI-1', recordReference: 'MOCK-HH-1', fields: ['householdId', 'members'], outcome: 'ACCEPTED', createdAt },
         { direction: 'OUTBOUND', ministry: 'MLVT', transactionId: 'MOCK-MLVT-1', recordReference: 'MOCK-RET-1', fields: ['recordId', 'returnDate', 'address.communeCode'], outcome: 'FAILED', createdAt },
         { direction: 'OUTBOUND', ministry: 'IDPOOR', transactionId: 'MOCK-IDPOOR-1', recordReference: 'MOCK-HH-1', fields: ['householdId', 'assessment.status'], outcome: 'SENT', createdAt },
         { direction: 'INBOUND', ministry: 'MLVT', transactionId: 'MOCK-INTAKE-1', recordReference: 'MOCK-RET-1', fields: ['recordId', 'returnDate'], outcome: 'ACCEPTED', createdAt },
@@ -815,6 +848,45 @@ function oversightDashboard(): OversightDashboard {
     averageDaysFromReturnToVisit: null,
     sentToMinistries: submissions.filter(({ summary }) => summary.status === 'SENT').length,
     failedToSend: submissions.filter(({ summary }) => summary.status === 'FAILED').length,
+  }
+}
+
+function mockOfficerStats(officerId: number): OfficerStats {
+  const own = db.referrals.filter(({ officerId: assigned }) => assigned === officerId)
+  const closed = own.filter(({ status }) => isClosed(status))
+  const open = own.filter(({ status }) => !isClosed(status))
+  const outcomes: Record<string, number> = {}
+  const day = 86_400_000
+  const phnomPenh = 7 * 60 * 60 * 1000
+  const today = new Date(Date.now() + phnomPenh)
+  const year = today.getUTCFullYear()
+  const month = today.getUTCMonth()
+  const monthStart = Date.UTC(year, month, 1) - phnomPenh
+  const weekStart = Date.UTC(year, month, today.getUTCDate() - ((today.getUTCDay() + 6) % 7)) - phnomPenh
+  const withDates = closed.filter(({ resolvedAt }) => resolvedAt != null)
+  for (const { resolutionReason } of closed) {
+    if (resolutionReason) outcomes[resolutionReason] = (outcomes[resolutionReason] ?? 0) + 1
+  }
+  const completedIds = new Set(closed.map(({ id }) => id))
+  const sentToMinistries = { MLVT: 0, IDPOOR: 0 }
+  for (const { taskId, summary } of oversightData().submissions) {
+    if (completedIds.has(taskId) && summary.status === 'SENT') sentToMinistries[summary.ministry] += 1
+  }
+  return {
+    openTasks: open.length,
+    tasksByStatus: {
+      PENDING: open.filter(({ status }) => status === 'PENDING_REVIEW').length,
+      IN_PROGRESS: open.filter(({ status }) => status === 'IN_ASSESSMENT').length,
+      ON_HOLD: open.filter(({ status }) => status === 'VERIFICATION_REQUIRED' || status === 'FOLLOW_UP_REQUIRED').length,
+      COMPLETED: closed.length,
+    },
+    completedThisWeek: withDates.filter(({ resolvedAt }) => Date.parse(resolvedAt!) >= weekStart).length,
+    completedThisMonth: withDates.filter(({ resolvedAt }) => Date.parse(resolvedAt!) >= monthStart).length,
+    completedTotal: closed.length,
+    outcomes,
+    averageDaysToComplete: withDates.length ? withDates.reduce((sum, row) => sum + Math.max(0, Date.parse(row.resolvedAt!) - Date.parse(row.createdAt)), 0) / withDates.length / day : null,
+    oldestOpenTaskDays: open.length ? Math.max(0, Math.floor((Date.now() - Math.min(...open.map(({ createdAt }) => Date.parse(createdAt)))) / day)) : null,
+    sentToMinistries,
   }
 }
 
@@ -892,9 +964,13 @@ function route(method: string, path: string, query: Query, body: Body, token: st
     if (!username) throw invalid('username', 'must not be blank')
     if (!password) throw invalid('password', 'must not be blank')
     const u = db.users.find((x) => x.username === username)
-    if (!u || !u.active || u.password !== password) {
+    if (!u || u.password !== password) {
       audit(null, 'LOGIN', 'SESSION', username, null, 'FAILED')
       throw new MockError('INVALID_CREDENTIALS')
+    }
+    if (!u.active) {
+      audit(u.id, 'LOGIN', 'SESSION', username, null, 'DENIED')
+      throw new MockError('ACCOUNT_SUSPENDED')
     }
     audit(u.id, 'LOGIN', 'SESSION', `mock-session-${u.id}`, null, 'ALLOWED')
     const response: LoginResponse = { ...tokenFor(u), profile: communeUserDetail(u) }
@@ -938,6 +1014,8 @@ function route(method: string, path: string, query: Query, body: Body, token: st
   const needed = requiredPermission(method, path)
   if (needed && !perms.includes(needed)) throw new MockError('FORBIDDEN')
   const reveal = perms.includes('PERSON_DATA_VIEW')
+
+  if (method === 'GET' && path === '/dashboard/me') return ok(mockOfficerStats(actor.id))
 
   // ---- geography ----
   const perPage = Number(query.per_page ?? 100)
@@ -1224,8 +1302,11 @@ function route(method: string, path: string, query: Query, body: Body, token: st
 
     if (typeof fullName === 'string') u.fullName = fullName.trim()
     if (typeof email === 'string') u.email = email.toLowerCase()
+    if (u.role === 'OFFICER' && nextRole === 'ADMIN') {
+      db.officerVillages = db.officerVillages.filter((assignment) => assignment.officerId !== u.id)
+    }
     u.role = nextRole
-    if (active === true) u.active = true
+    if (active === true) changeMockSuspension(u, false)
     if (Array.isArray(communeCodes)) {
       const requested = new Set<string>(communeCodes)
       const removed = new Set([...scopeOf(u.id).communeCodes].filter((code) => !requested.has(code)))
@@ -1237,14 +1318,22 @@ function route(method: string, path: string, query: Query, body: Body, token: st
       reassignOpenTasks(removed, u.id)
       reassignOpenTasks(requested, null)
     }
-    if (active === true) reassignOpenTasks(scopeOf(u.id).communeCodes, null)
-    if (active === false && u.active) {
-      u.active = false
-      u.sessionVersion = (u.sessionVersion ?? 0) + 1
-      reassignOpenTasks(new Set(communes.keys()), u.id)
-    }
+    if (active === false) changeMockSuspension(u, true)
     audit(actor.id, 'UPDATE', 'USER', String(u.id), null, 'ALLOWED')
     return ok(communeUserDetail(u), 'USER_UPDATED', 'User updated')
+  }
+  r = m(/^\/users\/(\d+)\/(suspend|unsuspend)$/)
+  if (r && method === 'POST') {
+    const user = db.users.find(({ id }) => id === Number(r![1]))
+    if (!user) throw new MockError('USER_NOT_FOUND')
+    if (user.id === actor.id || !canManage(actor.role, user.role)) throw new MockError('ROLE_NOT_ALLOWED')
+    const suspend = r[2] === 'suspend'
+    if (suspend === !user.active) throw new MockError(suspend ? 'USER_ALREADY_SUSPENDED' : 'USER_NOT_SUSPENDED')
+    const reason = suspend ? body?.reason : undefined
+    if (reason != null && (typeof reason !== 'string' || reason.length > 500)) throw invalid('reason', 'Use at most 500 characters')
+    const counts = changeMockSuspension(user, suspend, typeof reason === 'string' ? reason.trim() || null : null)
+    audit(actor.id, 'UPDATE', 'USER', String(user.id), null, 'ALLOWED')
+    return ok({ user: communeUserDetail(user), ...counts }, suspend ? 'USER_SUSPENDED' : 'USER_UNSUSPENDED')
   }
   r = m(/^\/users\/(\d+)\/transfer$/)
   if (r && method === 'POST') {
@@ -1261,10 +1350,11 @@ function route(method: string, path: string, query: Query, body: Body, token: st
     }
     const open = db.referrals.filter((task) => task.officerId === fromId && !isClosed(task.status))
     for (const task of open) task.officerId = toId
-    if (from.active) {
-      from.active = false
-      from.sessionVersion = (from.sessionVersion ?? 0) + 1
-    }
+    const reason = `Handed over to ${to.fullName}`
+    changeMockSuspension(from, true, reason)
+    from.suspendedAt ??= now()
+    from.suspensionReason = reason
+    db.officerVillages = db.officerVillages.filter((assignment) => assignment.officerId !== fromId)
     reassignOpenTasks(scope, null)
     audit(actor.id, 'ASSIGN', 'USER', `${fromId}:TRANSFER:${toId}`, null, 'ALLOWED')
     return ok({
@@ -1287,6 +1377,7 @@ function route(method: string, path: string, query: Query, body: Body, token: st
   r = m(/^\/users\/(\d+)\/communes(?:\/(\d{6}))?$/)
   if (r && (method === 'PUT' || method === 'POST' || method === 'DELETE')) {
     const u = targetOfficer(actor, Number(r[1]))
+    if (!u.active) throw new MockError('NOT_AN_OFFICER')
     const current = scopeOf(u.id).communeCodes
     const codes = method === 'DELETE' ? [r[2]] : body?.communeCodes
     if (!Array.isArray(codes)) throw invalid('communeCodes', 'must be an array')

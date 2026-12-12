@@ -7,6 +7,7 @@ import { useState, type FormEvent } from 'react'
 import { BiName, ErrorState, NativeSelect, Textarea } from '@/components/common'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { TaskDecisionNotice } from '@/components/tasks/TaskDecisionNotice'
+import { TaskIntake } from '@/components/tasks/TaskIntake'
 import { TaskHeader } from '@/components/tasks/TaskPageUI'
 import { TaskProgress } from '@/components/tasks/TaskProgress'
 import { Badge } from '@/components/ui/badge'
@@ -19,10 +20,10 @@ import { useAuth } from '@/hook/auth'
 import { useResendTaskSubmission, useTask, useWorkTask, useWriteVisit } from '@/hook/task'
 import { useI18n } from '@/i18n'
 import { paths } from '@/lib/access'
+import { countryName } from '@/lib/format'
 import type { Submission } from '@/types/oversight'
 import type { TaskDetail } from '@/types/tasks'
 import { CLOSE_OUTCOMES, HOLD_REASONS, type VisitTaskAction } from '@/types/visit'
-import { TaskDocuments } from './TaskDocuments'
 import { VisitEditor } from './VisitEditor'
 import { VisitSection } from './VisitFields'
 
@@ -34,7 +35,7 @@ export function OfficerTaskPage() {
 }
 
 function OfficerTask({ id }: { id: string }) {
-  const { t, area } = useI18n()
+  const { t, area, label, locale } = useI18n()
   const { me, can } = useAuth()
   const { data: task, error, isLoading } = useTask(id, true)
   const work = useWorkTask(id)
@@ -70,6 +71,7 @@ function OfficerTask({ id }: { id: string }) {
           </div>
           <div className="space-y-4">
             <TaskDecisionNotice task={task} />
+            <TaskIntake task={task} />
             <VisitSection title={t.tasks.overview}>
               <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
                 <div className="space-y-2">
@@ -87,7 +89,17 @@ function OfficerTask({ id }: { id: string }) {
                       <span>{[task.location.village, task.location.commune, task.location.district, task.location.province].filter(Boolean).map(area).join(' · ')}</span>
                     </p>
                   )}
-                  {task.location?.addressText && <p className="text-sm">{task.location.addressText}</p>}
+                  {task.location?.line1 && <p className="text-sm">{task.location.line1}</p>}
+                  <dl className="space-y-1 border-t pt-2 text-sm">
+                    {[
+                      [t.tasks.returnFrom, task.return.returnFrom ? countryName(task.return.returnFrom, locale) : t.tasks.notProvided],
+                      [t.tasks.returnReason, task.return.returnReason ? label(t.visit.returnReasons, task.return.returnReason) : t.tasks.notProvided],
+                    ].map(([title, value]) => (
+                      <div key={title} className="flex flex-wrap justify-between gap-x-3">
+                        <dt className="text-muted-foreground">{title}</dt><dd className="font-medium">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </div>
                 {(task.reason || task.recommendedAction) && (
                   <dl className="space-y-3 rounded-xl border bg-muted/40 p-3 text-sm">
@@ -97,7 +109,6 @@ function OfficerTask({ id }: { id: string }) {
                 )}
               </div>
             </VisitSection>
-            {can('PERSON_DATA_VIEW') && <TaskDocuments task={task} />}
             {task.submissions.length > 0 && ownsTask && <TaskSubmissions task={task} canResend={!!allows('RESEND_SUBMISSION')} />}
             {(editable || (ownsTask && !!task.visit?.submittedAt)) && (
               <VisitEditor task={task} editable={editable} write={write} work={work} onDirty={setDirty} />
@@ -195,7 +206,7 @@ function TaskSubmissions({ task, canResend }: { task: TaskDetail; canResend: boo
         {task.submissions.map((submission) => (
           <li key={submission.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-medium">{submission.ministry}</p>
+              <p className="font-medium">{t.oversight.ministryNames[submission.ministry]}</p>
               <Badge variant={submission.status === 'FAILED' ? 'destructive' : 'secondary'}>{t.visit.submissionStatus[submission.status]}</Badge>
             </div>
             <p className="break-all font-mono text-xs text-muted-foreground">{submission.transactionId}</p>

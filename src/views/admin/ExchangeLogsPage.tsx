@@ -1,6 +1,7 @@
 'use client'
 
 import { Braces, ChevronRight } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import { EmptyState, ErrorState, NativeSelect, PageHeader, Pagination } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
@@ -13,11 +14,17 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useExchangeLogs } from '@/hook/oversight'
 import { useI18n } from '@/i18n'
 import type { ExchangeFilters } from '@/service/oversight.service'
-import { EXCHANGE_DIRECTIONS, EXCHANGE_OUTCOMES, MINISTRIES, type ExchangeLog } from '@/types/oversight'
+import { EXCHANGE_DIRECTIONS, EXCHANGE_OUTCOMES, MINISTRIES, type ExchangeLog, type ExchangeMinistry } from '@/types/oversight'
 
 export function ExchangeLogsPage() {
+  const params = useSearchParams()
+  const ministry = MINISTRIES.find((value) => value === params.get('ministry'))
+  return <ExchangeLogs key={ministry} ministry={ministry} />
+}
+
+function ExchangeLogs({ ministry }: { ministry?: ExchangeMinistry }) {
   const { t, dateTime, label } = useI18n()
-  const [filters, setFilters] = useState<ExchangeFilters>({ direction: 'OUTBOUND' })
+  const [filters, setFilters] = useState<ExchangeFilters>({ ministry })
   const [page, setPage] = useState(0)
   const { data, error, isLoading } = useExchangeLogs(filters, page)
 
@@ -40,16 +47,16 @@ export function ExchangeLogsPage() {
       <form onSubmit={submitFilters} className="mb-4 grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 sm:flex sm:flex-wrap">
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="exchange-direction">{t.oversight.direction}</Label>
-          <NativeSelect id="exchange-direction" name="direction" defaultValue="OUTBOUND" className="block w-full">
+          <NativeSelect id="exchange-direction" name="direction" className="block w-full">
             <option value="">{t.oversight.allDirections}</option>
             {EXCHANGE_DIRECTIONS.map((direction) => <option key={direction} value={direction}>{t.oversight.directions[direction]}</option>)}
           </NativeSelect>
         </div>
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor="exchange-ministry">{t.oversight.ministry}</Label>
-          <NativeSelect id="exchange-ministry" name="ministry" className="block w-full">
+          <NativeSelect id="exchange-ministry" name="ministry" defaultValue={ministry ?? ''} className="block w-full">
             <option value="">{t.oversight.allMinistries}</option>
-            {MINISTRIES.map((ministry) => <option key={ministry}>{ministry}</option>)}
+            {MINISTRIES.map((ministry) => <option key={ministry} value={ministry}>{t.oversight.ministryNames[ministry]}</option>)}
           </NativeSelect>
         </div>
         <div className="grid min-w-0 gap-1.5">
@@ -89,7 +96,7 @@ export function ExchangeLogsPage() {
               {data.items.map((row, index) => (
                 <TableRow key={JSON.stringify([page, index, row.createdAt, row.transactionId, row.recordReference])}>
                   <TableCell data-label={t.oversight.direction}>{label(t.oversight.directions, row.direction)}</TableCell>
-                  <TableCell data-label={t.oversight.ministry}>{row.ministry}</TableCell>
+                  <TableCell data-label={t.oversight.ministry}>{t.oversight.ministryNames[row.ministry as keyof typeof t.oversight.ministryNames] ?? row.ministry}</TableCell>
                   <TableCell data-label={t.oversight.transaction} className="break-all whitespace-normal font-mono text-xs">{row.transactionId ?? '—'}</TableCell>
                   <TableCell data-label={t.oversight.record} className="break-all whitespace-normal font-mono text-xs">{row.recordReference ?? '—'}</TableCell>
                   <TableCell data-label={t.oversight.outcome}><Badge variant={row.outcome === 'FAILED' ? 'destructive' : 'secondary'}>{label(t.oversight.outcomes, row.outcome)}</Badge></TableCell>
@@ -124,7 +131,7 @@ function ExchangeFields({ row }: { row: ExchangeLog }) {
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border bg-muted/30 p-4">
           <div className="min-w-0">
             <dt className="text-xs text-muted-foreground">{t.oversight.ministry}</dt>
-            <dd className="mt-1 font-medium wrap-anywhere">{row.ministry}</dd>
+            <dd className="mt-1 font-medium wrap-anywhere">{t.oversight.ministryNames[row.ministry as keyof typeof t.oversight.ministryNames] ?? row.ministry}</dd>
           </div>
           <div className="min-w-0">
             <dt className="text-xs text-muted-foreground">{t.oversight.direction}</dt>

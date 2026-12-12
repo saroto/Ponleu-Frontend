@@ -13,7 +13,6 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import type { LocationValue } from '@/components/LocationPicker'
 import { useAuth } from '@/hook/auth'
 import { useCommuneCoverage, useCreateOfficer, useOfficers } from '@/hook/officer'
 import { useI18n } from '@/i18n'
@@ -22,7 +21,7 @@ import { ApiError } from '@/lib/api'
 import { manageableRoles } from '@/lib/roles'
 import type { OfficerFilters, OfficerSort } from '@/service/officer.service'
 import type { CreateUserRequest, Role } from '@/types/auth'
-import { CommunePicker } from './CommunePicker'
+import { CommunePicker, type LocationValue } from './CommunePicker'
 import { TemporaryPasswordPanel, UserAvatar, UserStatus } from './UserManagementUI'
 
 const ROLES: Role[] = ['SUPER_ADMIN', 'ADMIN', 'OFFICER']
@@ -80,7 +79,7 @@ function OfficerDirectory() {
               onChange={(e) => filter({ active: e.target.value ? e.target.value === 'true' : undefined })}>
               <option value="">{t.users.allStatuses}</option>
               <option value="true">{t.common.active}</option>
-              <option value="false">{t.common.inactive}</option>
+              <option value="false">{t.user.suspended}</option>
             </NativeSelect>
           </div>
           <div className="col-span-2 min-w-0 space-y-1.5 sm:col-span-1">
@@ -134,7 +133,7 @@ function OfficerDirectory() {
                   <TableCell data-label={t.user.email} className="px-4 whitespace-normal wrap-anywhere text-muted-foreground">{user.email || '—'}</TableCell>
                   <TableCell data-label={t.users.col.role} className="px-4">{label(t.role, user.role)}</TableCell>
                   <TableCell data-label={t.users.col.status} className="px-4">
-                    <UserStatus active={user.active} mustChangePassword={user.mustChangePassword} />
+                    <UserStatus user={user} showSuspensionDetails />
                   </TableCell>
                   <TableCell data-label={t.users.col.created} className="px-4 text-muted-foreground">
                     <time dateTime={user.createdAt}>{dateTime(user.createdAt)}</time>

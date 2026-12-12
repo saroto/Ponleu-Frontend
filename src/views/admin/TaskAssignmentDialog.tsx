@@ -1,15 +1,15 @@
 import { UserRoundPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { ErrorState, NativeSelect } from '@/components/common'
-import type { LocationValue } from '@/components/LocationPicker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogIconHeading } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useCommuneCoverage } from '@/hook/officer'
 import { useAssignTask } from '@/hook/task'
 import { useI18n } from '@/i18n'
+import { ApiError } from '@/lib/api'
 import type { TaskDetail } from '@/types/tasks'
-import { CommunePicker } from './CommunePicker'
+import { CommunePicker, type LocationValue } from './CommunePicker'
 
 export function TaskAssignmentDialog({ task, onClose }: { task: TaskDetail; onClose: () => void }) {
   const { t } = useI18n()
@@ -21,10 +21,12 @@ export function TaskAssignmentDialog({ task, onClose }: { task: TaskDetail; onCl
   }))
   const [officerId, setOfficerId] = useState('')
   const coverage = useCommuneCoverage(location.communeCode ? location.provinceCode : undefined, location.districtCode)
-  const officers = coverage.data?.find(({ commune }) => commune.code === location.communeCode)?.officers ?? []
+  const officers = coverage.data?.find(({ commune }) => commune.code === location.communeCode)?.officers.filter((officer) => officer.active !== false) ?? []
   const selected = officers.find((officer) => String(officer.id) === officerId)
   const assign = useAssignTask(String(task.id))
   const pending = assign.isPending
+  const error = assign.error instanceof ApiError && assign.error.code === 'NOT_AN_OFFICER'
+    ? new Error(t.user.unsuspendFirst) : assign.error
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -70,7 +72,7 @@ export function TaskAssignmentDialog({ task, onClose }: { task: TaskDetail; onCl
             </div>
           </fieldset>
           {coverage.error && <ErrorState error={coverage.error} />}
-          {assign.error && <ErrorState error={assign.error} />}
+          {error && <ErrorState error={error} />}
           <DialogFooter className={reassigning ? '-mx-5 mt-auto -mb-5 rounded-none px-5' : undefined}>
             <Button size="lg" type="button" variant="outline" disabled={pending} onClick={onClose}>{t.common.cancel}</Button>
             <Button size="lg" type="submit" disabled={!selected || pending || coverage.isError}>

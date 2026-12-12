@@ -15,6 +15,10 @@ export const initials = (name: string) =>
 export const humanize = (value?: string | null) =>
   value ? value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ') : '—'
 
+export function countryName(value: string, locale: string) {
+  return /^[a-z]{2}$/i.test(value) ? new Intl.DisplayNames(locale, { type: 'region' }).of(value.toUpperCase()) ?? value : value
+}
+
 export const STATUS_STYLE: Record<ReferralStatus, string> = {
   PENDING_REVIEW: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
   IN_ASSESSMENT: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200',

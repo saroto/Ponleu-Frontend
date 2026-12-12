@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRightLeft, CircleCheck, MapPin, Pencil, ShieldCheck } from 'lucide-react'
-import { ErrorState, NativeSelect } from '@/components/common'
+import { ArrowRightLeft, CircleCheck, MapPin, Pencil, ShieldCheck, UserMinus } from 'lucide-react'
+import { ErrorState, NativeSelect, Textarea } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogIconHeading } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useAuth } from '@/hook/auth'
 import { useActiveOfficers, useAssignableRoles, useTransferOfficer, useUpdateOfficer } from '@/hook/officer'
 import { useI18n } from '@/i18n'
 import { ApiError } from '@/lib/api'
 import type { UpdateUserRequest, UserDetail, UserResponse } from '@/types/auth'
+import type { Area } from '@/types/geography'
 import { CommuneSelection } from './CommunePicker'
 import { UserDialogWarning } from './UserManagementUI'
 
@@ -96,26 +98,70 @@ export function EditUserDialog({ detail, canAssign, onClose }: {
   )
 }
 
+export function SuspendUserDialog({ user, pending, error, onClose, onSuspend }: {
+  user: UserResponse
+  pending: boolean
+  error: unknown
+  onClose: () => void
+  onSuspend: (reason?: string) => void
+}) {
+  const { t } = useI18n()
+  const [reason, setReason] = useState('')
+
+  return (
+    <Dialog open onOpenChange={(next) => { if (!next && !pending) onClose() }}>
+      <DialogContent className="gap-5 sm:max-w-md">
+        <DialogIconHeading icon={UserMinus} title={t.user.suspendTitle(user.fullName)} description={t.user.deactivateBody} />
+        <form className="space-y-4" onSubmit={(event) => {
+          event.preventDefault()
+          if (!pending && user.active) onSuspend(reason.trim() || undefined)
+        }}>
+          {user.role === 'OFFICER' && <UserDialogWarning>{t.user.tasksMove}</UserDialogWarning>}
+          <div className="space-y-1.5">
+            <Label htmlFor="suspend-reason">{t.user.suspensionReason} {t.common.optional}</Label>
+            <Textarea id="suspend-reason" maxLength={500} disabled={pending}
+              value={reason} onChange={(event) => setReason(event.target.value)} />
+          </div>
+          {error != null && <ErrorState error={error} />}
+          <DialogFooter>
+            <Button size="lg" type="button" variant="outline" disabled={pending} onClick={onClose}>{t.common.cancel}</Button>
+            <Button size="lg" type="submit" variant="destructive" disabled={pending || !user.active}>
+              {pending ? t.common.working : t.user.suspend}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function ChangeRoleDialog({ user, onClose, onTransfer }: {
   user: UserResponse
   onClose: () => void
   onTransfer?: () => void
 }) {
   const { t, label } = useI18n()
+  const { can } = useAuth()
   const roles = useAssignableRoles()
   const update = useUpdateOfficer(user.id)
   const [role, setRole] = useState('')
+  const [communes, setCommunes] = useState<Area[]>([])
   const choices = roles.data?.filter((item) => item.assignable && item.role !== 'SUPER_ADMIN' && item.role !== user.role) ?? []
   const selected = choices.find((item) => item.role === role)
+  const canSetCommunes = selected?.role === 'OFFICER' && user.role === 'ADMIN' && user.active && can('COMMUNE_ASSIGN')
   const hasOpenTasks = update.error instanceof ApiError && update.error.code === 'OFFICER_HAS_OPEN_TASKS'
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !update.isPending) onClose() }}>
-      <DialogContent className="gap-5 sm:max-w-md">
+      <DialogContent className={canSetCommunes ? "gap-5 sm:max-w-xl" : "gap-5 sm:max-w-md"}>
         <DialogIconHeading icon={ShieldCheck} title={t.user.changeRole} description={<>{user.fullName} · {label(t.role, user.role)}</>} />
         <form className="space-y-4" onSubmit={(event) => {
           event.preventDefault()
-          if (selected && !update.isPending) update.mutate({ role: selected.role }, { onSuccess: onClose })
+          if (!selected || update.isPending) return
+          update.mutate({
+            role: selected.role,
+            ...(canSetCommunes && communes.length ? { communeCodes: communes.map(({ code }) => code) } : {}),
+          }, { onSuccess: onClose })
         }}>
           {roles.error ? <ErrorState error={roles.error} /> : (
             <div className="space-y-1.5">
@@ -136,6 +182,15 @@ export function ChangeRoleDialog({ user, onClose, onTransfer }: {
                 ))}
               </ul>
             </div>
+          )}
+          {canSetCommunes && (
+            <div className="space-y-2 rounded-xl border bg-muted/40 p-3">
+              <p className="font-medium">{t.user.assignedCommunes(communes.length)}</p>
+              <CommuneSelection selected={communes} disabled={update.isPending} onChange={setCommunes} />
+            </div>
+          )}
+          {selected?.role === 'ADMIN' && user.role === 'OFFICER' && (
+            <UserDialogWarning>{t.user.promotionRemovesCommunes}</UserDialogWarning>
           )}
           {update.error && <ErrorState error={update.error} />}
           {hasOpenTasks && onTransfer && <Button type="button" variant="link" className="px-0" onClick={onTransfer}>{t.user.transfer}</Button>}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRightLeft, CalendarDays, ChevronRight, Fingerprint, KeyRound, Mail, MapPin, Pencil, ShieldCheck, UserCheck, UserMinus, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, CalendarDays, ChevronRight, Fingerprint, KeyRound, Mail, MapPin, MessageSquare, Pencil, ShieldCheck, UserCheck, UserMinus, X, type LucideIcon } from 'lucide-react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -12,14 +12,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogIconHeading } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hook/auth'
-import { useChangeOfficer, useOfficer, useResetOfficerPassword } from '@/hook/officer'
+import { useChangeOfficer, useOfficer, useResetOfficerPassword, useUserSuspension } from '@/hook/officer'
 import { useI18n } from '@/i18n'
+import { ApiError } from '@/lib/api'
 import { paths } from '@/lib/access'
 import { manageableRoles } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import type { Area, CommuneLocation } from '@/types/geography'
 import { CommuneSelection } from './CommunePicker'
-import { ChangeRoleDialog, EditUserDialog, TransferOfficerDialog } from './UserManagementDialogs'
+import { ChangeRoleDialog, EditUserDialog, SuspendUserDialog, TransferOfficerDialog } from './UserManagementDialogs'
 import { TemporaryPasswordPanel, UserAvatar, UserDialogWarning, UserStatus } from './UserManagementUI'
 
 export function UserDetailPage() {
@@ -32,7 +33,8 @@ function OfficerProfile({ id }: { id: number }) {
   const { t, label, dateTime } = useI18n()
   const { data, isLoading, error } = useOfficer(id)
   const change = useChangeOfficer(id)
-  const [dialog, setDialog] = useState<'deactivate' | 'password' | 'edit' | 'role' | 'transfer' | null>(null)
+  const suspension = useUserSuspension(id)
+  const [dialog, setDialog] = useState<'suspend' | 'password' | 'edit' | 'role' | 'transfer' | null>(null)
 
   if (isLoading) return (
     <div className="space-y-4">
@@ -50,7 +52,9 @@ function OfficerProfile({ id }: { id: number }) {
   const canManage = me?.user.id !== id && can('USER_MANAGE') && manageableRoles(me?.user.role).includes(user.role)
   const isOfficer = user.role === 'OFFICER'
   const canChangeRole = canManage && can('ROLE_ASSIGN')
-  const canAssign = isOfficer && (can('COMMUNE_ASSIGN') || can('VILLAGE_ASSIGN')) && manageableRoles(me?.user.role).includes(user.role)
+  const canAssign = isOfficer && user.active && (can('COMMUNE_ASSIGN') || can('VILLAGE_ASSIGN')) && manageableRoles(me?.user.role).includes(user.role)
+
+  const busy = change.isPending || suspension.isPending
 
   return (
     <div className="space-y-4">
@@ -67,27 +71,25 @@ function OfficerProfile({ id }: { id: number }) {
               <h1 className="text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl">{user.fullName}</h1>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge variant="secondary">{label(t.role, user.role)}</Badge>
-                <UserStatus active={user.active} mustChangePassword={user.mustChangePassword} />
+                <UserStatus user={user} />
               </div>
             </div>
           </div>
           {canManage && (
-            <Button size="lg" disabled={change.isPending} onClick={() => setDialog('edit')}><Pencil /> {t.user.edit}</Button>
+            <Button size="lg" disabled={busy} onClick={() => setDialog('edit')}><Pencil /> {t.user.edit}</Button>
           )}
         </CardContent>
       </Card>
 
-      {canManage && dialog === 'deactivate' && (
-        <ConfirmDialog
-          title={t.user.deactivateTitle(user.fullName)}
-          confirmLabel={t.user.deactivate}
-          pending={change.isPending}
-          onClose={() => { if (!change.isPending) setDialog(null) }}
-          onConfirm={() => change.mutate({ action: 'active', active: false }, { onSuccess: () => setDialog(null) })}
-        >
-          <p>{t.user.deactivateBody}</p>
-          {isOfficer && <p>{t.user.tasksMove}</p>}
-        </ConfirmDialog>
+      {canManage && dialog === 'suspend' && (
+        <SuspendUserDialog user={user} pending={suspension.isPending} error={suspension.error}
+          onClose={() => { if (!suspension.isPending) setDialog(null) }}
+          onSuspend={(reason) => suspension.mutate({ suspend: true, reason }, {
+            onSuccess: () => setDialog(null),
+            onError: (error) => {
+              if (error instanceof ApiError && error.code === 'USER_ALREADY_SUSPENDED') setDialog(null)
+            },
+          })} />
       )}
       {canManage && dialog === 'edit' && <EditUserDialog detail={data} canAssign={isOfficer && user.active && can('COMMUNE_ASSIGN')} onClose={() => setDialog(null)} />}
       {canChangeRole && dialog === 'role' && <ChangeRoleDialog user={user} onClose={() => setDialog(null)}
@@ -106,6 +108,14 @@ function OfficerProfile({ id }: { id: number }) {
                 <AccountFact icon={CalendarDays} title={t.users.col.created}>
                   <time dateTime={user.createdAt}>{dateTime(user.createdAt)}</time>
                 </AccountFact>
+                {!user.active && user.suspendedAt && (
+                  <AccountFact icon={CalendarDays} title={t.user.suspendedAt}>
+                    <time dateTime={user.suspendedAt}>{dateTime(user.suspendedAt)}</time>
+                  </AccountFact>
+                )}
+                {!user.active && user.suspensionReason && (
+                  <AccountFact icon={MessageSquare} title={t.user.suspensionReason}>{user.suspensionReason}</AccountFact>
+                )}
               </dl>
             </CardContent>
           </Card>
@@ -116,12 +126,19 @@ function OfficerProfile({ id }: { id: number }) {
             <Card>
               <CardHeader className="border-b"><CardTitle><h2>{t.user.accountActions}</h2></CardTitle></CardHeader>
               <CardContent className="space-y-1">
-                {canChangeRole && <AccountAction icon={ShieldCheck} disabled={change.isPending} onClick={() => setDialog('role')}>{t.user.changeRole}</AccountAction>}
-                {isOfficer && <AccountAction icon={ArrowRightLeft} disabled={change.isPending} onClick={() => setDialog('transfer')}>{t.user.transfer}</AccountAction>}
-                <AccountAction icon={KeyRound} disabled={change.isPending} onClick={() => setDialog('password')}>{t.user.resetPassword}</AccountAction>
-                <AccountAction icon={user.active ? UserMinus : UserCheck} danger={user.active} disabled={change.isPending}
-                  onClick={() => user.active ? setDialog('deactivate') : change.mutate({ action: 'active', active: true })}>
-                  {user.active ? t.user.deactivate : t.user.activate}
+                {canChangeRole && <AccountAction icon={ShieldCheck} disabled={busy} onClick={() => setDialog('role')}>{t.user.changeRole}</AccountAction>}
+                {isOfficer && <AccountAction icon={ArrowRightLeft} disabled={busy} onClick={() => setDialog('transfer')}>{t.user.transfer}</AccountAction>}
+                <AccountAction icon={KeyRound} disabled={busy} onClick={() => setDialog('password')}>{t.user.resetPassword}</AccountAction>
+                <AccountAction icon={user.active ? UserMinus : UserCheck} danger={user.active} disabled={busy}
+                  onClick={() => {
+                    if (user.active) {
+                      suspension.reset()
+                      setDialog('suspend')
+                    } else {
+                      suspension.mutate({ suspend: false })
+                    }
+                  }}>
+                  {user.active ? t.user.suspend : t.user.unsuspend}
                 </AccountAction>
               </CardContent>
             </Card>

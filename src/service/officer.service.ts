@@ -1,5 +1,5 @@
 import { api, ApiError } from '@/lib/api'
-import type { CreateUserRequest, OfficerTransfer, Role, RoleOption, UpdateUserRequest, UserCredentialsResponse, UserDetail, UserResponse } from '@/types/auth'
+import type { CreateUserRequest, OfficerTransfer, Role, RoleOption, UpdateUserRequest, UserCredentialsResponse, UserDetail, UserResponse, UserSuspensionResponse } from '@/types/auth'
 import type { CommuneCoverage } from '@/types/user'
 
 export type OfficerSort = 'username' | 'fullName' | 'role' | 'createdAt'
@@ -49,7 +49,8 @@ export const officerService = {
             'filter[districtCode]': districtCode,
             per_page: districtCode ? 100 : undefined,
         }),
-    setActive: (id: number, active: boolean) => api.patch<UserDetail>(`/users/${id}`, { active }),
+    suspend: (id: number, reason?: string) => api.post<UserSuspensionResponse>(`/users/${id}/suspend`, reason ? { reason } : {}),
+    unsuspend: (id: number) => api.post<UserSuspensionResponse>(`/users/${id}/unsuspend`),
 
     resetPassword: (id: number) => api.put<UserCredentialsResponse>(`/users/${id}/password`),
 }

@@ -8,9 +8,6 @@ export const TASK_TYPES = ['INITIAL_ASSESSMENT', 'REASSESSMENT', 'DATA_VERIFICAT
 export const MATCH_RESULTS = ['MATCHED', 'DETAILS_DIFFER', 'NO_IDPOOR_DATA', 'NOT_CHECKED'] as const
 export const UNASSIGNED_REASONS = ['MISSING_NATIONAL_ID', 'MISSING_LOCATION', 'UNKNOWN_COMMUNE', 'NO_OFFICER_FOR_COMMUNE', 'RETURNED_BY_OFFICER'] as const
 
-export const TASK_DOCUMENT_TYPES = ['PHOTO', 'NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK'] as const
-export type TaskDocumentType = (typeof TASK_DOCUMENT_TYPES)[number]
-
 export type TaskStatus = (typeof TASK_STATUSES)[number]
 export type TaskSummary = Record<TaskStatus, number> & { unassigned: number }
 export type TaskType = (typeof TASK_TYPES)[number]
@@ -48,17 +45,12 @@ interface TaskLocation {
   commune: Area | null
   village: Area | null
   reportedCommuneCode: string | null
-  addressText: string | null
+  line1: string | null
 }
 
 interface TaskHousehold {
   householdId: string
-  registrationStatus: string | null
-  registrationUnit: string | null
-  equityCard: { status: string | null; level: string | null; expiresOn: string | null } | null
-  assessment: { status: string | null; reference: string | null; lastAssessedOn: string | null } | null
   size: number
-  flags: string[]
   members: (TaskPerson & {
     relationshipToHead: string | null
     maritalStatus: string | null
@@ -66,6 +58,38 @@ interface TaskHousehold {
     vitalStatus: string | null
     isRepresentative: boolean
   })[]
+}
+
+export interface IdpoorStanding {
+  standing: 'REGISTERED' | 'ASSESSMENT_IN_PROGRESS' | 'NOT_REGISTERED'
+  householdId: string | null
+  lastAssessedOn: string | null
+  validUntil: string | null
+  reference: string | null
+  referralAllowed: boolean
+}
+
+export interface NssfCoverage {
+  status: 'ELIGIBLE' | 'PENDING' | 'NOT_ELIGIBLE' | null
+  assessedOn: string | null
+  validUntil: string | null
+  basis: string | null
+  reference: string | null
+}
+
+export interface ShockEvent {
+  eventId: string
+  eventType: 'JOB_LOSS'
+  occurredOn: string
+  householdId: string | null
+  areaId: string
+  communeCode: string | null
+  sourceRef: string | null
+  sourceOwnerId: string | null
+  status: 'RECEIVED' | 'GATHERED' | 'FAILED'
+  gatherError: string | null
+  receivedAt: string
+  gatheredAt: string | null
 }
 
 export interface TaskDetail extends Omit<TaskListItem, 'representative' | 'location'> {
@@ -78,7 +102,7 @@ export interface TaskDetail extends Omit<TaskListItem, 'representative' | 'locat
   differingFields: string[]
   matchEvidence: { field: string; result: string }[]
   personDataMasked: boolean
-  representative: TaskPerson & { dateOfBirth: string | null; phone: string | null; documents: string[] }
+  representative: TaskPerson & { dateOfBirth: string | null; phone: string | null }
   return: {
     mlvtRecordId: string
     returnDate: string | null
@@ -88,6 +112,9 @@ export interface TaskDetail extends Omit<TaskListItem, 'representative' | 'locat
   }
   location: TaskLocation | null
   household: TaskHousehold | null
+  shockEvent: ShockEvent | null
+  idpoor: IdpoorStanding
+  nssf: NssfCoverage | null
   linkedRecordIds: string[]
   previousTaskNumber: string | null
   updatedAt: string

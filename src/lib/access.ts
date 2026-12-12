@@ -13,23 +13,20 @@ import type { Permission } from '@/types/auth'
  * call, and that is the real enforcement.
  *
  * Permissions, not roles: the backend grants each role a set of permissions (Permission.java),
- * and new roles or proposed permissions (REFERRAL_UPDATE, AUDIT_VIEW) then work without UI changes.
+ * and the UI uses those grants to choose which pages to show.
  */
 export const ROUTES = {
   profile: { path: '/profile', permission: null, section: 'account' },
-  // (referrals): referral work and shared geographic reference data.
-  dashboard: { path: '/dashboard', permission: 'REFERRAL_VIEW', section: 'referrals' },
-  referrals: { path: '/referrals', permission: 'REFERRAL_VIEW', section: 'referrals' },
-  myTasks: { path: '/my-tasks', permission: 'TASK_WORK', section: 'referrals' },
-  geography: { path: '/geography', permission: null, section: 'referrals' },
+  // (referrals): task work and reporting.
+  dashboard: { path: '/dashboard', permission: 'DASHBOARD_VIEW', section: 'referrals' },
+  myTasks: { path: '/task', permission: 'TASK_WORK', section: 'referrals' },
+  myStats: { path: '/my-stats', permission: 'OWN_STATS_VIEW', section: 'referrals' },
   // (admin): back-office consoles, each with its own permission.
   tasks: { path: '/tasks', permission: 'TASK_VIEW_ALL', section: 'admin' },
   users: { path: '/users', permission: 'USER_VIEW', section: 'admin' },
-  sources: { path: '/sources', permission: 'SOURCE_VIEW', section: 'admin' },
   submissions: { path: '/submissions', permission: 'JOB_VIEW', section: 'admin' },
   exchangeLogs: { path: '/exchange-logs', permission: 'EXCHANGE_LOG_VIEW', section: 'admin' },
   jobs: { path: '/jobs', permission: 'JOB_VIEW', section: 'admin' },
-  audit: { path: '/audit', permission: 'AUDIT_VIEW', section: 'admin' },
 } as const satisfies Record<string, { path: `/${string}`; permission: Permission | null; section: 'account' | 'referrals' | 'admin' }>
 
 export type RouteKey = keyof typeof ROUTES
@@ -43,9 +40,8 @@ export const paths = {
   profile: () => ROUTES.profile.path,
   dashboard: () => ROUTES.dashboard.path,
   myTasks: () => ROUTES.myTasks.path,
+  myStats: () => ROUTES.myStats.path,
   myTask: (id: number | string) => `${ROUTES.myTasks.path}/${id}`,
-  referrals: (query?: string) => (query ? `${ROUTES.referrals.path}?${query}` : ROUTES.referrals.path),
-  referral: (id: number | string) => `${ROUTES.referrals.path}/${id}`,
   tasks: (query?: string) => query ? `${ROUTES.tasks.path}?${query}` : ROUTES.tasks.path,
   task: (id: number | string, listQuery?: string) => {
     const path = `${ROUTES.tasks.path}/${id}`
@@ -53,11 +49,9 @@ export const paths = {
   },
   users: () => ROUTES.users.path,
   user: (id: number | string) => `${ROUTES.users.path}/${id}`,
-  sources: () => ROUTES.sources.path,
   jobs: () => ROUTES.jobs.path,
   submissions: () => ROUTES.submissions.path,
   exchangeLogs: () => ROUTES.exchangeLogs.path,
-  audit: () => ROUTES.audit.path,
   login: (from?: string) => (from ? `/login?from=${encodeURIComponent(from)}` : '/login'),
 }
 
@@ -69,7 +63,6 @@ export function routeOf(pathname: string): RouteKey | undefined {
 
 /** Route permissions for an authenticated user. A null permission only requires sign-in. */
 export function canOpenRoute(can: (permission: Permission) => boolean, route: RouteKey) {
-  if (route === 'dashboard' && can('DASHBOARD_VIEW')) return true
   if (route === 'myTasks') return can('TASK_WORK') && can('TASK_VIEW')
   const { permission } = ROUTES[route]
   return permission === null || can(permission)

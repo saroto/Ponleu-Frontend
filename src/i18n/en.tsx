@@ -55,6 +55,7 @@ export const en = {
   },
 
   nav: {
+    myStats: 'My stats',
     profile: 'My profile',
     dashboard: 'Dashboard',
     referrals: 'Referrals',
@@ -355,6 +356,17 @@ export const en = {
   },
 
   user: {
+    suspended: 'Suspended',
+    suspend: 'Suspend',
+    unsuspend: 'Unsuspend',
+    suspendTitle: (name: string) => `Suspend ${name}?`,
+    suspendedAt: 'Suspended on',
+    suspensionReason: 'Suspension reason',
+    suspendedWork: (moved: string, waiting: string) => `Account suspended. Tickets moved to other officers: ${moved}. Waiting for an admin: ${waiting}.`,
+    pickedUpWork: (count: string) => `Account unsuspended. Picked up ${count} waiting tickets.`,
+    unsuspended: 'Account unsuspended.',
+    unsuspendFirst: 'Unsuspend the officer first.',
+    promotionRemovesCommunes: 'Changing this officer to an admin removes their commune assignments.',
     accountActions: 'Account actions',
     accountDetails: 'Account details',
     passwordChangePending: 'Password change required',
@@ -367,7 +379,7 @@ export const en = {
     transfer: 'Hand over',
     replacementOfficer: 'Replacement officer',
     noReplacement: 'No other active officers',
-    transferWarning: (from: string, to: string) => `Assign all of ${from}’s communes and open tasks to ${to}? ${from} will be suspended and signed out.`,
+    transferWarning: (from: string, to: string) => `Assign all of ${from}’s communes and open tasks to ${to}? ${from} will be suspended, signed out, and lose their commune assignments.`,
     transferComplete: 'Handover complete',
     transferResult: (to: string, n: number) => `${n} ${plural(n, 'task', 'tasks')} handed over to ${to}.`,
     transferCommunes: 'Communes assigned to the replacement',
@@ -462,12 +474,10 @@ export const en = {
   visit: visitEn,
 
   tasks: {
+    notProvided: 'Not provided',
+    cardLevel: 'Equity card level',
     communeCountScope: 'Counts include tasks you can see across your communes.',
     dataUpdated: 'Ministry data updated',
-    personDocuments: 'Person photo and ID card',
-    personDocumentPreview: 'Watermarked image from MLVT.',
-    documentMissing: 'No image received from MLVT.',
-    documentTypes: { PHOTO: 'Photo', NATIONAL_ID_FRONT: 'ID card front', NATIONAL_ID_BACK: 'ID card back' },
     description: 'Review tasks across all communes and assign work to officers.',
     all: 'All tasks',
     queue: 'Unassigned queue',
@@ -510,7 +520,21 @@ export const en = {
     match: 'Match result',
     differences: 'Differing fields',
     types: { INITIAL_ASSESSMENT: 'Initial assessment', REASSESSMENT: 'Reassessment', DATA_VERIFICATION: 'Data verification' },
-    matches: { MATCHED: 'Matched', DETAILS_DIFFER: 'Details differ', NO_IDPOOR_DATA: 'No IDPoor data', NOT_CHECKED: 'Unchecked' },
+    intake: {
+      reportedJobLoss: (date: string) => `Reported by MOSVY: job loss on ${date}`,
+      receivedAt: (date: string) => `Received ${date}`,
+      assessedOn: (date: string) => `Assessed ${date}`,
+      validUntil: (date: string) => `Valid until ${date}`,
+      idpoor: {
+        REGISTERED: 'IDPoor registered',
+        ASSESSMENT_IN_PROGRESS: 'IDPoor assessment in progress',
+        NOT_REGISTERED: 'Not registered with IDPoor',
+      },
+      nssf: { ELIGIBLE: 'Eligible', PENDING: 'Pending', NOT_ELIGIBLE: 'Not eligible' },
+      noNssf: 'No NSSF record',
+      memberCoverage: 'Member coverage',
+    },
+    matches: { MATCHED: 'Matched', DETAILS_DIFFER: 'Details differ', NO_IDPOOR_DATA: 'No household data', NOT_CHECKED: 'Unchecked' },
     household: 'Household',
     noHousehold: 'No household details available.',
     householdId: 'Household ID',
@@ -538,6 +562,17 @@ export const en = {
     assigned: 'Task assigned.',
   },
 
+  myStats: {
+    completedWeek: 'Completed this week',
+    completedMonth: 'Completed this month',
+    completedTotal: 'Completed in total',
+    outcomes: 'Completion outcomes',
+    noOutcomes: 'No completed tasks yet.',
+    timing: 'Task timing',
+    averageDays: 'Average days to complete',
+    oldestOpenDays: 'Days open for oldest task',
+  },
+
   oversight: {
     dashboardDescription: 'Intake, tickets, visits, and ministry sends.',
     returnees: 'Returnees received',
@@ -557,6 +592,7 @@ export const en = {
     },
     submissionsDescription: 'Review failed sends and queue them to be sent again.',
     exchangeDescription: 'Review exchanges by ministry and see the field names in each record.',
+    ministryNames: { MLVT: 'MLVT', IDPOOR: 'IDPoor', MOSVY: 'MOSVY', MOI: 'MoI' },
     ministry: 'Ministry',
     allMinistries: 'All ministries',
     taskId: 'Task ID',
@@ -619,6 +655,10 @@ export const en = {
 
   /** API error codes (ApiEnvelope.code). Unknown codes fall back to the server's message. */
   errors: {
+    IDPOOR_REFERRAL_NOT_ALLOWED: 'This household is already registered with IDPoor or is being assessed.',
+    ACCOUNT_SUSPENDED: 'Your account is suspended. Ask an administrator to restore it.',
+    USER_ALREADY_SUSPENDED: 'This account is already suspended. The user details have been refreshed.',
+    USER_NOT_SUSPENDED: 'This account is already active. The user details have been refreshed.',
     EMAIL_TAKEN: 'This email is already in use.',
     OFFICER_HAS_OPEN_TASKS: 'Finish or hand over this officer’s open tasks first.',
     TRANSFER_TO_SAME_OFFICER: 'Choose a different officer for the handover.',
@@ -722,6 +762,7 @@ export const en = {
     COMMUNITY_SUBMISSION: 'Community submission',
   } satisfies Record<IngestionChannel, string>,
   permission: {
+    OWN_STATS_VIEW: 'View own task statistics',
     ROLE_ASSIGN: 'Change user roles',
     REFERRAL_VIEW: 'View referrals',
     REFERRAL_VIEW_ALL: 'View all referrals',

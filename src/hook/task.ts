@@ -5,7 +5,6 @@ import { ApiError, errorMessage } from '@/lib/api'
 import { prepareImage } from '@/lib/images'
 import { oversightService } from '@/service/oversight.service'
 import { taskService, type TaskAssignment, type TaskListOptions } from '@/service/task.service'
-import type { TaskDocumentType } from '@/types/tasks'
 import { VISIT_LIMITS, VISIT_PHOTO_TYPES, type VisitForm, type VisitResponse, type VisitTaskAction } from '@/types/visit'
 
 const summaryKey = ['tasks', 'summary'] as const
@@ -20,15 +19,6 @@ export function useTasks(options: TaskListOptions, enabled = true) {
 
 export function useTaskSummary() {
   return useQuery({ queryKey: summaryKey, queryFn: taskService.summary })
-}
-
-export function useTaskDocument(id: string, type: TaskDocumentType) {
-  return useQuery({
-    queryKey: ['tasks', 'document', id, type],
-    queryFn: ({ signal }) => taskService.document(id, type, signal),
-    gcTime: 0,
-    retry: false,
-  })
 }
 
 export function useTask(id: string, watchSubmissions = false) {
@@ -55,7 +45,7 @@ export function useAssignTask(id: string) {
       ])
     },
     onError: async (error) => {
-      toast.error(errorMessage(error))
+      toast.error(error instanceof ApiError && error.code === 'NOT_AN_OFFICER' ? i18n().t.user.unsuspendFirst : errorMessage(error))
       if (error instanceof ApiError && error.status === 409) {
         await Promise.all([
           client.invalidateQueries({ queryKey: detailKey(id) }),
@@ -68,16 +58,6 @@ export function useAssignTask(id: string) {
 
 export function useVisit(id: string) {
   return useQuery({ queryKey: visitKey(id), queryFn: () => taskService.visit(id), gcTime: 0 })
-}
-
-export function useVisitHousehold(id: string, householdId: string | null) {
-  return useQuery({
-    queryKey: ['tasks', 'visit-household', id, householdId],
-    queryFn: householdId ? () => taskService.lookupHousehold(id, householdId) : skipToken,
-    gcTime: 0,
-    staleTime: Infinity,
-    retry: false,
-  })
 }
 
 export function useVisitPhoto(id: string, enabled: boolean) {
@@ -100,6 +80,13 @@ export function useWriteVisit(id: string) {
       }
       return taskService.uploadVisitPhoto(id, photo)
     },
+    onError: async (error) => {
+      if (!(error instanceof ApiError) || error.code !== 'IDPOOR_REFERRAL_NOT_ALLOWED') return
+      await Promise.all([
+        client.invalidateQueries({ queryKey: visitKey(id) }),
+        client.invalidateQueries({ queryKey: detailKey(id) }),
+      ])
+    },
     onSuccess: async (data, change) => {
       await client.cancelQueries({ queryKey: visitKey(id) })
       client.setQueryData<VisitResponse>(visitKey(id), (previous) =>
@@ -118,6 +105,7 @@ function refreshTask(client: QueryClient, id: string) {
     client.invalidateQueries({ queryKey: listKey }),
     client.invalidateQueries({ queryKey: summaryKey }),
     client.invalidateQueries({ queryKey: ['oversight-dashboard'] }),
+    client.invalidateQueries({ queryKey: ['my-stats'] }),
     client.invalidateQueries({ queryKey: ['commune-coverage'] }),
   ])
 }

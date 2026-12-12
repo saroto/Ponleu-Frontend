@@ -9,14 +9,8 @@ import { useAuth } from '@/hook/auth'
 import { useOversightDashboard } from '@/hook/oversight'
 import { useI18n } from '@/i18n'
 import { paths } from '@/lib/access'
-import { DashboardPage } from '@/views/referrals/DashboardPage'
 
 export function DashboardContent() {
-  const { can } = useAuth()
-  return can('DASHBOARD_VIEW') ? <OversightDashboard /> : <DashboardPage />
-}
-
-function OversightDashboard() {
   const { t, locale } = useI18n()
   const { can } = useAuth()
   const { data, error } = useOversightDashboard()

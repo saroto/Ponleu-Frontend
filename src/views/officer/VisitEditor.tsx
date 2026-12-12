@@ -1,17 +1,19 @@
-import { Camera, ImagePlus } from 'lucide-react'
+import { Image as ImageIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ErrorState } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useObjectUrl } from '@/hook/object-url'
 import { useVisit, useVisitPhoto, type useWorkTask, type useWriteVisit } from '@/hook/task'
 import { useI18n } from '@/i18n'
+import { ApiError } from '@/lib/api'
 import type { TaskDetail } from '@/types/tasks'
-import { VISIT_PHOTO_TYPES, type VisitForm } from '@/types/visit'
+import { VISIT_LIMITS, type VisitForm } from '@/types/visit'
 import { VisitFields, VisitSection } from './VisitFields'
+import { VisitPhotoUpload } from './VisitPhotoUpload'
 
 export function VisitEditor({ task, editable, write, work, onDirty }: {
   task: TaskDetail
@@ -26,38 +28,57 @@ export function VisitEditor({ task, editable, write, work, onDirty }: {
   const [draft, setDraft] = useState<VisitForm | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [photoOpen, setPhotoOpen] = useState(false)
+  const [selectedPhoto, setSelectedPhoto] = useState<File>()
+  const [reasonError, setReasonError] = useState(false)
+  const visitError = write.variables && 'form' in write.variables && write.error instanceof ApiError ? write.error : null
+  const referralConflict = visitError?.code === 'IDPOOR_REFERRAL_NOT_ALLOWED'
+  const referralReasonError = reasonError ? t.visit.referralReasonRequired
+    : visitError?.errors.find(({ field }) => field === 'idpoorReferral.reason')?.message
+  const referralAllowed = !referralConflict && !!(visit.data?.idpoor ?? task.idpoor)?.referralAllowed
   const form = draft ?? visit.data?.form
   const dirty = editable && draft !== null && JSON.stringify(draft) !== JSON.stringify(visit.data?.form)
+  const hasUnsavedChanges = dirty || (editable && !!selectedPhoto)
   const busy = work.isPending || write.isPending
+  const photoWrite = write.variables && 'photo' in write.variables
 
   useEffect(() => {
-    onDirty(dirty)
-    if (!dirty) return
+    onDirty(hasUnsavedChanges)
+    if (!hasUnsavedChanges) return
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
     window.addEventListener('beforeunload', warn)
     return () => {
       window.removeEventListener('beforeunload', warn)
       onDirty(false)
     }
-  }, [dirty, onDirty])
+  }, [hasUnsavedChanges, onDirty])
 
   if (visit.error && !visit.data) return <ErrorState error={visit.error} />
   if (!visit.data || !form) return <Skeleton className="h-72" />
 
   const saved = visit.data
   const hasMembers = (saved.form.household.members?.length ?? 0) > 0
-  const ready = editable && !dirty && hasMembers && !!saved.savedAt && saved.hasPhoto && task.allowedActions.includes('COMPLETE')
+  const ready = editable && (!saved.form.idpoorReferral || referralAllowed) && !hasUnsavedChanges && hasMembers && !!saved.savedAt && saved.hasPhoto && task.allowedActions.includes('COMPLETE')
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!form || busy || !editable) return
-    write.mutate({ form }, { onSuccess: () => setDraft(null) })
+    const reason = referralAllowed ? form.idpoorReferral?.reason.trim() : undefined
+    if (referralAllowed && form.idpoorReferral && (!reason || reason.length > VISIT_LIMITS.referralReason)) {
+      setReasonError(true)
+      return
+    }
+    const idpoorReferral = reason ? { reason } : null
+    write.mutate({ form: { ...form, idpoorReferral } }, { onSuccess: () => setDraft(null) })
   }
 
-  function upload(input: HTMLInputElement) {
-    const file = input.files?.[0]
-    input.value = ''
-    if (file && !busy && editable && saved.savedAt) write.mutate({ photo: file })
+  function upload(photo: File) {
+    if (busy || !editable || !saved.savedAt) return
+    write.mutate({ photo }, {
+      onSuccess: () => {
+        setSelectedPhoto(undefined)
+        write.reset()
+      },
+    })
   }
 
   return (
@@ -68,10 +89,11 @@ export function VisitEditor({ task, editable, write, work, onDirty }: {
       </div>}
       <form onSubmit={save} className="space-y-3" autoComplete="off">
         <fieldset disabled={!editable || busy} className="min-w-0 space-y-3">
-          <VisitFields id={id} form={form} setForm={(value) => { write.reset(); setDraft(value) }} editable={editable}
-            nationalIdLocked={!!task.representative.nationalId} idpoorDataFound={saved.idpoorDataFound} />
+          <VisitFields form={form} setForm={(value) => { write.reset(); setReasonError(false); setDraft(value) }} editable={editable}
+            taskType={task.type} nationalIdLocked={!!task.representative.nationalId} householdFound={saved.householdFound}
+            referralAllowed={referralAllowed} referralReasonError={referralReasonError} />
         </fieldset>
-        {write.error && write.variables && 'form' in write.variables && <ErrorState error={write.error} />}
+        {write.error && write.variables && 'form' in write.variables && !referralReasonError && <ErrorState error={write.error} />}
         {saved.warnings.length > 0 && (
           <ul role="status" className="space-y-1 rounded-lg border border-amber-400/60 bg-amber-500/10 p-3 text-sm">
             {saved.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
@@ -89,30 +111,29 @@ export function VisitEditor({ task, editable, write, work, onDirty }: {
       </form>
       {(editable || saved.hasPhoto) && (
         <VisitSection title={t.tasks.photo}>
-          <div className="flex flex-wrap items-center gap-2">
-            {saved.hasPhoto && <Button type="button" variant="outline" onClick={() => setPhotoOpen(true)}>{t.visit.viewPhoto}</Button>}
-            {editable && saved.savedAt && (
-              <>
-                <label className={buttonVariants({ variant: 'outline', className: 'cursor-pointer focus-within:ring-2 focus-within:ring-ring' })} aria-disabled={busy}>
-                  <ImagePlus aria-hidden="true" />{saved.hasPhoto ? t.visit.replacePhoto : t.visit.choosePhoto}
-                  <input type="file" className="sr-only" aria-label={t.visit.choosePhoto} accept={VISIT_PHOTO_TYPES.join(',')} disabled={busy} onChange={(event) => upload(event.currentTarget)} />
-                </label>
-                <label className={buttonVariants({ variant: 'outline', className: 'cursor-pointer focus-within:ring-2 focus-within:ring-ring sm:hidden' })} aria-disabled={busy}>
-                  <Camera aria-hidden="true" />{t.visit.takePhoto}
-                  <input type="file" className="sr-only" aria-label={t.visit.takePhoto} accept={VISIT_PHOTO_TYPES.join(',')} capture="environment" disabled={busy} onChange={(event) => upload(event.currentTarget)} />
-                </label>
-              </>
-            )}
-          </div>
-          {editable && <p className="text-sm text-muted-foreground">{saved.savedAt ? t.visit.photoHelp : t.visit.saveBeforePhoto}</p>}
-          {write.variables && 'photo' in write.variables && write.isPending && <p role="status" className="text-sm">{t.visit.uploading}</p>}
-          {write.variables && 'photo' in write.variables && write.error && <ErrorState error={write.error} />}
+          {saved.hasPhoto && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary">{t.tasks.attached}</Badge>
+              <Button type="button" variant="outline" onClick={() => setPhotoOpen(true)}>
+                <ImageIcon aria-hidden="true" />{t.visit.viewPhoto}
+              </Button>
+            </div>
+          )}
+          {editable && (saved.savedAt ? (
+            <VisitPhotoUpload file={selectedPhoto} hasPhoto={saved.hasPhoto} disabled={busy}
+              uploading={!!photoWrite && write.isPending} uploadError={photoWrite ? write.error : null}
+              onSelect={(file) => {
+                if (photoWrite) write.reset()
+                setSelectedPhoto(file)
+              }}
+              onUpload={upload} />
+          ) : <p className="text-sm text-muted-foreground">{t.visit.saveBeforePhoto}</p>)}
         </VisitSection>
       )}
       {editable && task.status === 'IN_PROGRESS' && (
         <div className="space-y-2 rounded-lg border bg-card p-4">
           <Button type="button" size="lg" disabled={!ready || busy} onClick={() => setConfirming(true)}>{t.visit.complete}</Button>
-          {!ready && <p className="text-sm text-muted-foreground">{t.visit.completeRequirement}</p>}
+          {!ready && <p className="text-sm text-muted-foreground">{selectedPhoto ? t.visit.finishPhotoSelection : t.visit.completeRequirement}</p>}
           {work.variables?.action === 'complete' && work.error && <ErrorState error={work.error} />}
         </div>
       )}
@@ -120,7 +141,7 @@ export function VisitEditor({ task, editable, write, work, onDirty }: {
         <ConfirmDialog title={t.visit.completeTitle} confirmLabel={t.visit.complete} destructive={false} pending={busy || !ready}
           onClose={() => { if (!busy) setConfirming(false) }}
           onConfirm={() => { if (ready && !busy) work.mutate({ action: 'complete' }, { onSettled: () => setConfirming(false) }) }}>
-          <p>{t.visit.completeDescription}</p>
+          <p>{saved.form.idpoorReferral ? t.visit.completeWithReferral : t.visit.completeDescription}</p>
         </ConfirmDialog>
       )}
       {photoOpen && <VisitPhoto id={id} onClose={() => setPhotoOpen(false)} />}

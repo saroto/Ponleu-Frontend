@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeftRight, ClipboardCheck, ClipboardList, Users, Database, ListRestart, LayoutDashboard, Map, Menu, PanelLeftClose, PanelLeftOpen, Send, ShieldCheck, X } from 'lucide-react'
+import { ArrowLeftRight, ChartNoAxesColumn, ClipboardCheck, Users, ListRestart, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Send, X } from 'lucide-react'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { Fragment, Suspense, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
@@ -20,16 +20,13 @@ import type { Permission } from '@/types/auth'
 /** Sidebar entries, in order. Paths and permissions come from the access map. */
 const ICONS: Record<Exclude<RouteKey, 'profile'>, typeof Users> = {
   dashboard: LayoutDashboard,
-  referrals: ClipboardList,
   myTasks: ClipboardCheck,
-  geography: Map,
+  myStats: ChartNoAxesColumn,
   tasks: ClipboardCheck,
   users: Users,
-  sources: Database,
   submissions: Send,
   exchangeLogs: ArrowLeftRight,
   jobs: ListRestart,
-  audit: ShieldCheck,
 }
 const NAV = ROUTE_KEYS.filter((key) => key !== 'profile').map((key) => ({ key, ...ROUTES[key], icon: ICONS[key] }))
 type NavEntry = (typeof NAV)[number]

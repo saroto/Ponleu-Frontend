@@ -8,6 +8,10 @@ export function useOversightDashboard() {
   return useQuery({ queryKey: ['oversight-dashboard'], queryFn: oversightService.dashboard })
 }
 
+export function useMyStats() {
+  return useQuery({ queryKey: ['my-stats'], queryFn: oversightService.myStats })
+}
+
 export function useFailedSubmissions(filters: SubmissionFilters, page: number) {
   return useQuery({ queryKey: ['submissions', filters, page], queryFn: () => oversightService.submissions(filters, page) })
 }

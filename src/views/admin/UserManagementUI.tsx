@@ -7,6 +7,7 @@ import { DialogFooter, DialogIconHeading } from '@/components/ui/dialog'
 import { useI18n } from '@/i18n'
 import { initials } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import type { UserResponse } from '@/types/auth'
 
 export function UserAvatar({ name, large = false }: { name: string; large?: boolean }) {
   return (
@@ -18,18 +19,28 @@ export function UserAvatar({ name, large = false }: { name: string; large?: bool
   )
 }
 
-export function UserStatus({ active, mustChangePassword }: { active: boolean; mustChangePassword?: boolean }) {
-  const { t } = useI18n()
+export function UserStatus({ user, showSuspensionDetails = false }: {
+  user: Pick<UserResponse, 'active' | 'mustChangePassword' | 'suspendedAt' | 'suspensionReason'>
+  showSuspensionDetails?: boolean
+}) {
+  const { t, dateTime } = useI18n()
+  const { active, mustChangePassword, suspendedAt, suspensionReason } = user
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <Badge variant="outline" className={active ? 'border-brand/20 bg-brand-soft text-brand' : 'text-muted-foreground'}>
+      <Badge variant={active ? 'outline' : 'destructive'} className={active ? 'border-brand/20 bg-brand-soft text-brand' : undefined}>
         <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-        {active ? t.common.active : t.common.inactive}
+        {active ? t.common.active : t.user.suspended}
       </Badge>
-      {mustChangePassword && (
+      {active && mustChangePassword && (
         <Badge variant="outline" className="bg-muted whitespace-normal text-muted-foreground">
           <KeyRound aria-hidden="true" /> {t.user.passwordChangePending}
         </Badge>
+      )}
+      {!active && showSuspensionDetails && (suspendedAt || suspensionReason) && (
+        <span className="basis-full text-xs wrap-anywhere text-muted-foreground">
+          {suspendedAt && <time className="block" dateTime={suspendedAt}>{dateTime(suspendedAt)}</time>}
+          {suspensionReason && <span className="block">{suspensionReason}</span>}
+        </span>
       )}
     </div>
   )

@@ -49,7 +49,6 @@ export function useCreateOfficer() {
 }
 
 type OfficerChange =
-  | { action: 'active'; active: boolean }
   | { action: 'add' | 'replace'; codes: string[] }
   | { action: 'remove'; code: string }
 
@@ -58,7 +57,6 @@ export function useChangeOfficer(id: number) {
   return useMutation({
     mutationFn: (change: OfficerChange): Promise<UserDetail> => {
       switch (change.action) {
-        case 'active': return officerService.setActive(id, change.active)
         case 'add': return officerService.addCommunes(id, change.codes)
         case 'replace': return officerService.replaceCommunes(id, change.codes)
         case 'remove': return officerService.removeCommune(id, change.code)
@@ -68,7 +66,6 @@ export function useChangeOfficer(id: number) {
     onSuccess: async (detail, change) => {
       const { toast: messages } = i18n().t
       const success = {
-        active: messages.userStatusUpdated,
         add: messages.communeAssigned,
         replace: messages.communesReplaced,
         remove: messages.communeRemoved,
@@ -81,13 +78,16 @@ export function useChangeOfficer(id: number) {
         ...invalidateTaskAssignments(client),
         client.invalidateQueries({ queryKey: ['referrals'] }),
         client.invalidateQueries({ queryKey: ['village-assignments'] }),
-        ...(change.action === 'active' ? [
-          client.invalidateQueries({ queryKey: listKey }),
-          client.invalidateQueries({ queryKey: ['users'] }),
-        ] : []),
       ])
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: async (error) => {
+      if (error instanceof ApiError && error.code === 'NOT_AN_OFFICER') {
+        toast.error(i18n().t.user.unsuspendFirst)
+        await client.invalidateQueries({ queryKey: detailKey(id) })
+      } else {
+        toast.error(errorMessage(error))
+      }
+    },
   })
 }
 
@@ -97,7 +97,43 @@ function invalidateTaskAssignments(client: ReturnType<typeof useQueryClient>) {
     client.invalidateQueries({ queryKey: ['tasks', 'detail'] }),
     client.invalidateQueries({ queryKey: ['tasks', 'summary'] }),
     client.invalidateQueries({ queryKey: ['oversight-dashboard'] }),
+    client.invalidateQueries({ queryKey: ['my-stats'] }),
   ]
+}
+
+export function useUserSuspension(id: number) {
+  const client = useQueryClient()
+  const refresh = () => Promise.all([
+    client.invalidateQueries({ queryKey: listKey }),
+    client.invalidateQueries({ queryKey: ['users'] }),
+    client.invalidateQueries({ queryKey: coverageKey }),
+    ...invalidateTaskAssignments(client),
+  ])
+
+  return useMutation({
+    scope: { id: `officer-${id}` },
+    retry: false,
+    mutationFn: (change: { suspend: true; reason?: string } | { suspend: false }) =>
+      change.suspend ? officerService.suspend(id, change.reason) : officerService.unsuspend(id),
+    onSuccess: async (result, change) => {
+      await client.cancelQueries({ queryKey: detailKey(id) })
+      client.setQueryData(detailKey(id), result.user)
+      const { t, locale } = i18n()
+      const format = new Intl.NumberFormat(locale)
+      if (change.suspend) {
+        toast.success(t.user.suspendedWork(format.format(result.tasksReassigned), format.format(result.tasksWaiting)))
+      } else {
+        toast.success(result.tasksPickedUp > 0 ? t.user.pickedUpWork(format.format(result.tasksPickedUp)) : t.user.unsuspended)
+      }
+      await refresh()
+    },
+    onError: async (error) => {
+      toast.error(errorMessage(error))
+      if (error instanceof ApiError && ['USER_ALREADY_SUSPENDED', 'USER_NOT_SUSPENDED'].includes(error.code)) {
+        await Promise.all([client.invalidateQueries({ queryKey: detailKey(id) }), refresh()])
+      }
+    },
+  })
 }
 
 export function useUpdateOfficer(id: number) {
@@ -123,7 +159,9 @@ export function useTransferOfficer(id: number) {
   return useMutation({
     scope: { id: `officer-${id}` },
     mutationFn: (toOfficerId: number) => officerService.transfer(id, toOfficerId),
-    onSuccess: async ({ to }) => {
+    onSuccess: async ({ from, to }) => {
+      await client.cancelQueries({ queryKey: detailKey(id) })
+      client.setQueryData<UserDetail>(detailKey(id), (detail) => detail && { ...detail, user: from, communes: [] })
       await Promise.all([
         client.invalidateQueries({ queryKey: detailKey(id) }),
         client.invalidateQueries({ queryKey: detailKey(to.id) }),

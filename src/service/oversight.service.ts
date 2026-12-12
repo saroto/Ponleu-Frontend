@@ -1,6 +1,6 @@
 import { api, ApiError } from '@/lib/api'
 import type { JobStatus, JobView } from '@/types/jobs'
-import type { ExchangeLog, OversightDashboard, Submission } from '@/types/oversight'
+import type { ExchangeLog, ExchangeMinistry, OfficerStats, OversightDashboard, Submission } from '@/types/oversight'
 
 export interface SubmissionFilters {
   ministry?: Submission['ministry']
@@ -10,7 +10,7 @@ export interface SubmissionFilters {
 
 export interface ExchangeFilters {
   direction?: ExchangeLog['direction']
-  ministry?: Submission['ministry']
+  ministry?: ExchangeMinistry
   outcome?: ExchangeLog['outcome']
   transactionId?: string
   recordReference?: string
@@ -32,6 +32,7 @@ async function getPage<T>(path: string, query: Record<string, string | undefined
 
 export const oversightService = {
   dashboard: () => api.get<OversightDashboard>('/dashboard'),
+  myStats: () => api.get<OfficerStats>('/dashboard/me'),
   submissions: ({ ministry, taskId, sort }: SubmissionFilters, page: number) => getPage<Submission>('/submissions', {
     'filter[status]': 'FAILED',
     'filter[ministry]': ministry,

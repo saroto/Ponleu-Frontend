@@ -2,10 +2,15 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { ErrorState, NativeSelect } from '@/components/common'
-import type { LocationValue } from '@/components/LocationPicker'
 import { useGeographyCommunes, useGeographyDistricts, useGeographyProvinces } from '@/hook/geography'
 import { useI18n } from '@/i18n'
 import type { Area } from '@/types/geography'
+
+export interface LocationValue {
+  provinceCode?: string
+  districtCode?: string
+  communeCode?: string
+}
 
 export function CommunePicker({ value, onChange, includeCommune = false }: {
   value: LocationValue

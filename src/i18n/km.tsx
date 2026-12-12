@@ -40,6 +40,7 @@ export const km: Dictionary = {
   },
 
   nav: {
+    myStats: 'ស្ថិតិរបស់ខ្ញុំ',
     profile: 'ប្រវត្តិរូបរបស់ខ្ញុំ',
     tasks: 'កិច្ចការ',
     myTasks: 'កិច្ចការរបស់ខ្ញុំ',
@@ -334,6 +335,17 @@ export const km: Dictionary = {
   },
 
   user: {
+    suspended: 'បានផ្អាក',
+    suspend: 'ផ្អាកគណនី',
+    unsuspend: 'ដំណើរការគណនីឡើងវិញ',
+    suspendTitle: (name) => `ផ្អាកគណនី ${name}?`,
+    suspendedAt: 'កាលបរិច្ឆេទផ្អាក',
+    suspensionReason: 'មូលហេតុផ្អាក',
+    suspendedWork: (moved, waiting) => `បានផ្អាកគណនី។ កិច្ចការបានផ្ទេរទៅមន្ត្រីផ្សេង ${moved}។ កិច្ចការរង់ចាំអ្នកគ្រប់គ្រង ${waiting}។`,
+    pickedUpWork: (count) => `បានដំណើរការគណនីឡើងវិញ និងបានទទួលកិច្ចការរង់ចាំ ${count}។`,
+    unsuspended: 'បានដំណើរការគណនីឡើងវិញ។',
+    unsuspendFirst: 'សូមដំណើរការគណនីមន្ត្រីនេះឡើងវិញជាមុន។',
+    promotionRemovesCommunes: 'ការប្តូរមន្ត្រីនេះទៅជាអ្នកគ្រប់គ្រងនឹងដកឃុំដែលបានចាត់តាំងចេញ។',
     accountActions: 'សកម្មភាពគណនី',
     accountDetails: 'ព័ត៌មានគណនី',
     passwordChangePending: 'ត្រូវប្តូរពាក្យសម្ងាត់',
@@ -346,7 +358,7 @@ export const km: Dictionary = {
     transfer: 'ប្រគល់ការងារ',
     replacementOfficer: 'មន្ត្រីទទួលបន្ត',
     noReplacement: 'គ្មានមន្ត្រីសកម្មផ្សេងទៀត',
-    transferWarning: (from, to) => `ចាត់តាំងឃុំ និងកិច្ចការកំពុងដំណើរការទាំងអស់របស់ ${from} ឱ្យ ${to}? គណនីរបស់ ${from} នឹងត្រូវផ្អាក និងចាកចេញពីប្រព័ន្ធ។`,
+    transferWarning: (from, to) => `ចាត់តាំងឃុំ និងកិច្ចការកំពុងដំណើរការទាំងអស់របស់ ${from} ឱ្យ ${to}? គណនីរបស់ ${from} នឹងត្រូវផ្អាក ចាកចេញពីប្រព័ន្ធ និងដកការចាត់តាំងឃុំចេញ។`,
     transferComplete: 'បានប្រគល់ការងារ',
     transferResult: (to, n) => `បានប្រគល់កិច្ចការ ${n} ឱ្យ ${to}។`,
     transferCommunes: 'ឃុំដែលចាត់តាំងឱ្យមន្ត្រីទទួលបន្ត',
@@ -441,12 +453,10 @@ export const km: Dictionary = {
   visit: visitKm,
 
   tasks: {
+    notProvided: 'មិនបានផ្តល់',
+    cardLevel: 'កម្រិតប័ណ្ណសមធម៌',
     communeCountScope: 'ចំនួននេះរាប់បញ្ចូលកិច្ចការដែលអ្នកអាចមើលឃើញក្នុងឃុំរបស់អ្នក។',
     dataUpdated: 'ទិន្នន័យពីក្រសួងត្រូវបានធ្វើបច្ចុប្បន្នភាព',
-    personDocuments: 'រូបថត និងអត្តសញ្ញាណប័ណ្ណ',
-    personDocumentPreview: 'រូបភាពមានសញ្ញាសម្គាល់ពីក្រសួងការងារ។',
-    documentMissing: 'មិនបានទទួលរូបភាពពីក្រសួងការងារ។',
-    documentTypes: { PHOTO: 'រូបថត', NATIONAL_ID_FRONT: 'ផ្នែកខាងមុខនៃអត្តសញ្ញាណប័ណ្ណ', NATIONAL_ID_BACK: 'ផ្នែកខាងក្រោយនៃអត្តសញ្ញាណប័ណ្ណ' },
     description: 'ពិនិត្យកិច្ចការនៅគ្រប់ឃុំ និងចាត់តាំងកិច្ចការឱ្យមន្ត្រី។',
     all: 'កិច្ចការទាំងអស់',
     queue: 'កិច្ចការមិនទាន់ចាត់តាំង',
@@ -489,7 +499,21 @@ export const km: Dictionary = {
     match: 'លទ្ធផលផ្គូផ្គង',
     differences: 'វាលដែលខុសគ្នា',
     types: { INITIAL_ASSESSMENT: 'ការវាយតម្លៃដំបូង', REASSESSMENT: 'ការវាយតម្លៃឡើងវិញ', DATA_VERIFICATION: 'ការផ្ទៀងផ្ទាត់ទិន្នន័យ' },
-    matches: { MATCHED: 'ត្រូវគ្នា', DETAILS_DIFFER: 'ព័ត៌មានខុសគ្នា', NO_IDPOOR_DATA: 'គ្មានទិន្នន័យ IDPoor', NOT_CHECKED: 'មិនទាន់បានពិនិត្យ' },
+    intake: {
+      reportedJobLoss: (date) => `រាយការណ៍ដោយ MOSVY៖ បាត់បង់ការងារនៅថ្ងៃទី ${date}`,
+      receivedAt: (date) => `បានទទួលនៅថ្ងៃទី ${date}`,
+      assessedOn: (date) => `បានវាយតម្លៃនៅថ្ងៃទី ${date}`,
+      validUntil: (date) => `មានសុពលភាពដល់ថ្ងៃទី ${date}`,
+      idpoor: {
+        REGISTERED: 'បានចុះឈ្មោះក្នុង IDPoor',
+        ASSESSMENT_IN_PROGRESS: 'កំពុងវាយតម្លៃដោយ IDPoor',
+        NOT_REGISTERED: 'មិនទាន់ចុះឈ្មោះក្នុង IDPoor',
+      },
+      nssf: { ELIGIBLE: 'មានសិទ្ធិ', PENDING: 'កំពុងរង់ចាំ', NOT_ELIGIBLE: 'គ្មានសិទ្ធិ' },
+      noNssf: 'គ្មានកំណត់ត្រា ប.ស.ស.',
+      memberCoverage: 'ការធានារ៉ាប់រងសមាជិក',
+    },
+    matches: { MATCHED: 'ត្រូវគ្នា', DETAILS_DIFFER: 'ព័ត៌មានខុសគ្នា', NO_IDPOOR_DATA: 'គ្មានទិន្នន័យគ្រួសារ', NOT_CHECKED: 'មិនទាន់បានពិនិត្យ' },
     household: 'គ្រួសារ',
     noHousehold: 'មិនមានព័ត៌មានអំពីគ្រួសារ។',
     householdId: 'លេខសម្គាល់គ្រួសារ',
@@ -517,6 +541,17 @@ export const km: Dictionary = {
     assigned: 'បានចាត់តាំងកិច្ចការ។',
   },
 
+  myStats: {
+    completedWeek: 'បានបញ្ចប់សប្តាហ៍នេះ',
+    completedMonth: 'បានបញ្ចប់ខែនេះ',
+    completedTotal: 'បានបញ្ចប់សរុប',
+    outcomes: 'លទ្ធផលនៃកិច្ចការ',
+    noOutcomes: 'មិនទាន់មានកិច្ចការដែលបានបញ្ចប់ទេ។',
+    timing: 'រយៈពេលកិច្ចការ',
+    averageDays: 'ចំនួនថ្ងៃមធ្យមដើម្បីបញ្ចប់',
+    oldestOpenDays: 'ចំនួនថ្ងៃនៃកិច្ចការបើកចំហចាស់ជាងគេ',
+  },
+
   oversight: {
     dashboardDescription: 'ទិន្នន័យទទួលបាន សំណុំរឿង ការចុះសួរសុខទុក្ខ និងការផ្ញើទៅក្រសួង។',
     returnees: 'អ្នកវិលត្រឡប់ដែលបានទទួល',
@@ -536,6 +571,7 @@ export const km: Dictionary = {
     },
     submissionsDescription: 'ពិនិត្យការផ្ញើដែលបរាជ័យ ហើយដាក់ចូលជួរដើម្បីផ្ញើម្តងទៀត។',
     exchangeDescription: 'ពិនិត្យការផ្លាស់ប្តូរតាមក្រសួង និងមើលឈ្មោះវាលក្នុងកំណត់ត្រានីមួយៗ។',
+    ministryNames: { MLVT: 'MLVT', IDPOOR: 'IDPoor', MOSVY: 'MOSVY', MOI: 'MoI' },
     ministry: 'ក្រសួង',
     allMinistries: 'គ្រប់ក្រសួង',
     taskId: 'លេខសម្គាល់កិច្ចការ',
@@ -597,6 +633,10 @@ export const km: Dictionary = {
   },
 
   errors: {
+    IDPOOR_REFERRAL_NOT_ALLOWED: 'គ្រួសារនេះបានចុះឈ្មោះក្នុង IDPoor រួចហើយ ឬកំពុងទទួលការវាយតម្លៃ។',
+    ACCOUNT_SUSPENDED: 'គណនីរបស់អ្នកត្រូវបានផ្អាក។ សូមទាក់ទងអ្នកគ្រប់គ្រងដើម្បីបើកគណនីឡើងវិញ។',
+    USER_ALREADY_SUSPENDED: 'គណនីនេះត្រូវបានផ្អាករួចហើយ។ ព័ត៌មានអ្នកប្រើប្រាស់ត្រូវបានធ្វើបច្ចុប្បន្នភាព។',
+    USER_NOT_SUSPENDED: 'គណនីនេះកំពុងដំណើរការរួចហើយ។ ព័ត៌មានអ្នកប្រើប្រាស់ត្រូវបានធ្វើបច្ចុប្បន្នភាព។',
     EMAIL_TAKEN: 'អ៊ីមែលនេះត្រូវបានប្រើរួចហើយ។',
     OFFICER_HAS_OPEN_TASKS: 'សូមបញ្ចប់ ឬប្រគល់កិច្ចការកំពុងដំណើរការរបស់មន្ត្រីនេះជាមុន។',
     TRANSFER_TO_SAME_OFFICER: 'សូមជ្រើសរើសមន្ត្រីផ្សេងសម្រាប់ទទួលការងារ។',
@@ -699,6 +739,7 @@ export const km: Dictionary = {
     COMMUNITY_SUBMISSION: 'ដាក់ស្នើដោយសហគមន៍',
   },
   permission: {
+    OWN_STATS_VIEW: 'មើលស្ថិតិកិច្ចការផ្ទាល់ខ្លួន',
     ROLE_ASSIGN: 'ប្តូរតួនាទីអ្នកប្រើប្រាស់',
     REFERRAL_VIEW: 'មើលការបញ្ជូនបន្ត',
     REFERRAL_VIEW_ALL: 'មើលការបញ្ជូនបន្តទាំងអស់',

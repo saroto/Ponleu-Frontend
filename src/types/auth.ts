@@ -11,6 +11,7 @@ export type Permission =
   | 'USER_VIEW'
   | 'USER_MANAGE'
   | 'ROLE_ASSIGN'
+  | 'OWN_STATS_VIEW'
   | 'VILLAGE_ASSIGN'
   | 'COMMUNE_ASSIGN'
   | 'TASK_VIEW_ALL'
@@ -44,6 +45,8 @@ export interface UserResponse {
   email?: string | null
   role: Role
   active: boolean
+  suspendedAt?: string | null
+  suspensionReason?: string | null
   mustChangePassword?: boolean
   createdAt: string
 }
@@ -104,6 +107,7 @@ export interface OfficerTransfer {
 
 export type LoginPermission =
   | 'ROLE_ASSIGN'
+  | 'OWN_STATS_VIEW'
   | 'TASK_VIEW'
   | 'TASK_VIEW_ALL'
   | 'TASK_WORK'
@@ -121,6 +125,13 @@ export interface UserDetail {
   user: UserResponse
   permissions: LoginPermission[]
   communes: CommuneLocation[]
+}
+
+export interface UserSuspensionResponse {
+  user: UserDetail
+  tasksReassigned: number
+  tasksWaiting: number
+  tasksPickedUp: number
 }
 
 export interface UserCredentialsResponse {

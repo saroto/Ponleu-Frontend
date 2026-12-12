@@ -19,7 +19,7 @@ export type UpdateOfficerDto = Partial<CreateOfficerDto>
 export interface CommuneCoverage {
   commune: Area
   openTasks: number
-  officers: (OfficerSummary & { openTasks: number })[]
+  officers: (OfficerSummary & { openTasks: number; active?: boolean })[]
 }
 
 export interface ResponseOfficerDto {

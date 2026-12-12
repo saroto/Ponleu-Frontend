@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
 import { BiName, EmptyState, ErrorState } from '@/components/common'
 import { TaskDecisionNotice } from '@/components/tasks/TaskDecisionNotice'
+import { TaskIntake } from '@/components/tasks/TaskIntake'
 import { TaskHeader } from '@/components/tasks/TaskPageUI'
 import { TaskProgress } from '@/components/tasks/TaskProgress'
 import { Badge } from '@/components/ui/badge'
@@ -16,7 +17,7 @@ import { useAuth } from '@/hook/auth'
 import { useTask } from '@/hook/task'
 import { useI18n } from '@/i18n'
 import { paths } from '@/lib/access'
-import { humanize } from '@/lib/format'
+import { countryName, humanize } from '@/lib/format'
 import type { TaskDetail } from '@/types/tasks'
 import { TaskAssignmentDialog } from './TaskAssignmentDialog'
 
@@ -32,7 +33,7 @@ export function TaskDetailPage() {
 function TaskProfile({ id, backTo }: { id: string; backTo: string }) {
   const { can } = useAuth()
   const { t } = useI18n()
-  const { data, isLoading, error } = useTask(id)
+  const { data, isLoading, error } = useTask(id, true)
   const [assigning, setAssigning] = useState(false)
   const canAssign = can('TASK_ASSIGN') && data?.status !== 'COMPLETED'
   const adminHint = (task: TaskDetail) => {
@@ -60,6 +61,7 @@ function TaskProfile({ id, backTo }: { id: string; backTo: string }) {
               {canAssign && <Button size="lg" onClick={() => setAssigning(true)}><UserRoundPlus aria-hidden="true" />{data.assignedOfficer ? t.tasks.reassign : t.tasks.assign}</Button>}
             </TaskProgress>
           </div>
+          <div className="mb-4"><TaskIntake task={data} /></div>
           <TaskDetails task={data} />
           {canAssign && assigning && <TaskAssignmentDialog task={data} onClose={() => setAssigning(false)} />}
         </>
@@ -69,7 +71,7 @@ function TaskProfile({ id, backTo }: { id: string; backTo: string }) {
 }
 
 function TaskDetails({ task }: { task: TaskDetail }) {
-  const { t, area, label, date, dateTime } = useI18n()
+  const { t, area, label, date, dateTime, locale } = useI18n()
   const person = task.personDataMasked ? task.representative : null
   const location = task.location
   const returned = task.return
@@ -104,8 +106,8 @@ function TaskDetails({ task }: { task: TaskDetail }) {
           [t.tasks.age, person?.age],
           [t.tasks.sex, person?.sex],
           [t.tasks.returnDate, date(returned.returnDate)],
-          [t.tasks.returnFrom, returned.returnFrom],
-          [t.tasks.returnReason, displayCode(returned.returnReason)],
+          [t.tasks.returnFrom, returned.returnFrom ? countryName(returned.returnFrom, locale) : t.tasks.notProvided],
+          [t.tasks.returnReason, returned.returnReason ? label(t.visit.returnReasons, returned.returnReason) : t.tasks.notProvided],
           [t.tasks.employment, label(t.employment, returned.employmentStatus)],
           [t.tasks.linkedRecords, task.linkedRecordIds.join(', ')],
         ]} />
@@ -118,6 +120,7 @@ function TaskDetails({ task }: { task: TaskDetail }) {
           [t.location.commune, area(location?.commune)],
           [t.location.village, area(location?.village)],
           [t.tasks.reportedCommune, location?.reportedCommuneCode],
+          [t.visit.address, location?.line1],
         ]} />
       </Section>
 
@@ -152,7 +155,7 @@ function TaskDetails({ task }: { task: TaskDetail }) {
               {task.submissions.map((submission) => (
                 <li key={submission.id} className="space-y-1 py-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">{submission.ministry}</span>
+                    <span className="font-medium">{t.oversight.ministryNames[submission.ministry]}</span>
                     <Badge variant={submission.status === 'FAILED' ? 'destructive' : 'secondary'}>{displayCode(submission.status)}</Badge>
                   </div>
                   <p className="break-all font-mono text-xs text-muted-foreground">{submission.transactionId}</p>
@@ -191,7 +194,7 @@ function TaskDetails({ task }: { task: TaskDetail }) {
 }
 
 function Household({ task }: { task: TaskDetail }) {
-  const { t, date } = useI18n()
+  const { t } = useI18n()
   const household = task.household
   return (
     <Section icon={House} title={t.tasks.household}>
@@ -199,13 +202,7 @@ function Household({ task }: { task: TaskDetail }) {
         <>
           <Facts items={[
             [t.tasks.householdId, household.householdId],
-            [t.tasks.registration, displayCode(household.registrationStatus)],
             [t.tasks.members, household.size],
-            [t.tasks.householdFlags, household.flags.map(humanize).join(', ')],
-            [t.tasks.equityCard, [household.equityCard?.status, household.equityCard?.level].filter(Boolean).map(displayCode).join(' · ')],
-            [t.tasks.cardExpires, date(household.equityCard?.expiresOn)],
-            [t.tasks.assessment, household.assessment?.reference ?? displayCode(household.assessment?.status)],
-            [t.tasks.lastAssessed, date(household.assessment?.lastAssessedOn)],
           ]} />
           {task.personDataMasked && household.members.length > 0 && (
             <ul className="divide-y rounded-lg border px-3">
