@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExte
 import { CancelledError, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { refreshSession, tokens } from '@/lib/api'
 import { authService } from '@/service/auth.service'
-import type { AuthLoginRequest, Permission, SessionProfile } from '@/types/auth'
+import type { AuthLoginRequest, ChangePasswordRequest, Permission, SessionProfile } from '@/types/auth'
 
 /** What the navbar and sidebar need to draw themselves: never used to authorise anything. */
 export interface ShellProfile {
@@ -22,8 +22,10 @@ interface AuthContextValue {
    */
   shell: ShellProfile | null
   isLoggingIn: boolean
+  isChangingPassword: boolean
   can: (permission: Permission) => boolean
   login: (username: string, password: string) => Promise<void>
+  changePassword: (payload: ChangePasswordRequest) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -43,7 +45,7 @@ function readShell() {
 }
 function writeShell(me: SessionProfile | null) {
   try {
-    if (me) {
+    if (me && !me.user.mustChangePassword) {
       const { fullName, username, role } = me.user
       sessionStorage.setItem(SHELL_KEY, JSON.stringify({ user: { fullName, username, role }, permissions: me.permissions }))
     } else {
@@ -135,6 +137,23 @@ export function useAuthSession(): AuthContextValue {
     }
   }, [signIn, resetLogin])
 
+  const { mutateAsync: savePassword, reset: resetPasswordChange, isPending: isChangingPassword } = useMutation({
+    scope: mutationScope,
+    gcTime: 0,
+    networkMode: 'always',
+    retry: false,
+    mutationFn: authService.changePassword,
+    onSuccess: (profile) => queryClient.setQueryData(sessionKey, profile),
+  })
+
+  const changePassword = useCallback(async (payload: ChangePasswordRequest) => {
+    try {
+      await savePassword(payload)
+    } finally {
+      resetPasswordChange()
+    }
+  }, [savePassword, resetPasswordChange])
+
   const { mutateAsync: logout } = useMutation({
     scope: mutationScope,
     networkMode: 'always',
@@ -143,7 +162,7 @@ export function useAuthSession(): AuthContextValue {
   })
 
   const shell = useMemo<ShellProfile | null>(
-    () => (me ? { user: me.user, permissions: me.permissions } : loading ? parseShell(storedShell) : null),
+    () => (me ? (me.user.mustChangePassword ? null : { user: me.user, permissions: me.permissions }) : loading ? parseShell(storedShell) : null),
     [me, loading, storedShell],
   )
 
@@ -152,10 +171,12 @@ export function useAuthSession(): AuthContextValue {
     loading,
     shell,
     isLoggingIn,
-    can: (permission: Permission) => me?.permissions.includes(permission) ?? false,
+    isChangingPassword,
+    can: (permission: Permission) => !!me && !me.user.mustChangePassword && me.permissions.includes(permission),
     login,
+    changePassword,
     logout,
-  }), [me, loading, shell, isLoggingIn, login, logout])
+  }), [me, loading, shell, isLoggingIn, isChangingPassword, login, changePassword, logout])
 }
 
 export function useAuth() {

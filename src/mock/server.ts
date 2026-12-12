@@ -62,6 +62,7 @@ interface UserRow {
   active: boolean
   createdAt: string
   sessionVersion?: number
+  mustChangePassword?: boolean
 }
 interface VillageRow extends VillageArea {
   communeCode: string
@@ -269,6 +270,9 @@ const ERRORS = {
   VALIDATION_FAILED: [400, 'Request validation failed'],
   UNAUTHENTICATED: [401, 'Authentication is required'],
   INVALID_CREDENTIALS: [401, 'Invalid username or password'],
+  PASSWORD_CHANGE_REQUIRED: [403, 'Change your temporary password to continue'],
+  PASSWORD_UNCHANGED: [400, 'Choose a password different from the temporary password'],
+  CURRENT_PASSWORD_INCORRECT: [400, 'The current password is not correct'],
   INVALID_REFRESH_TOKEN: [401, 'Refresh token is invalid, expired or revoked'],
   FORBIDDEN: [403, 'You do not have permission to perform this action'],
   ROLE_NOT_ALLOWED: [403, 'You cannot manage accounts with this role'],
@@ -667,6 +671,7 @@ const userResponse = (u: UserRow): UserResponse => ({
   fullName: u.fullName,
   role: u.role,
   active: u.active,
+  mustChangePassword: u.mustChangePassword ?? false,
   createdAt: u.createdAt,
 })
 const officerSummary = (id: number | null): OfficerSummary | null => {
@@ -848,6 +853,7 @@ export async function handleBlob(path: string, token: string | null): Promise<{ 
     if (!match) return { status: 404 }
     const actor = userFromToken(token, 'mock-access-')
     if (!actor) return { status: 401 }
+    if (actor.mustChangePassword) return { status: 403 }
     const perms = permissionsOf(actor.role)
     if (!perms.includes('REFERRAL_VIEW')) return { status: 403 }
     const ref = referralInScope(actor, perms, Number(match[1]), 'VIEW')
@@ -895,12 +901,30 @@ function route(method: string, path: string, query: Query, body: Body, token: st
   // ---- everything else needs a valid access token ----
   const actor = userFromToken(token, 'mock-access-')
   if (!actor) throw new MockError('UNAUTHENTICATED')
+  if (method === 'GET' && path === '/auth/me') return ok(userDetail(actor))
+  if (method === 'POST' && path === '/auth/password') {
+    const currentPassword = String(body?.currentPassword ?? '')
+    const password = String(body?.newPassword ?? '')
+    if (!currentPassword.trim() || currentPassword.length > 72) {
+      throw invalid('currentPassword', 'must be between 1 and 72 characters')
+    }
+    if (currentPassword !== actor.password) throw new MockError('CURRENT_PASSWORD_INCORRECT')
+    if (!password.trim() || password.length < 8 || new TextEncoder().encode(password).length > 72) {
+      throw invalid('newPassword', 'must be between 8 characters and 72 bytes')
+    }
+    if (password === actor.password) throw new MockError('PASSWORD_UNCHANGED')
+    actor.password = password
+    actor.mustChangePassword = false
+    actor.sessionVersion = (actor.sessionVersion ?? 0) + 1
+    audit(actor.id, 'UPDATE', 'USER', `${actor.id}:PASSWORD`, null, 'ALLOWED')
+    const response: LoginResponse = { ...tokenFor(actor), profile: communeUserDetail(actor) }
+    return ok(response, 'PASSWORD_CHANGED', 'Password changed')
+  }
+  if (actor.mustChangePassword) throw new MockError('PASSWORD_CHANGE_REQUIRED')
   const perms = permissionsOf(actor.role)
   const needed = requiredPermission(method, path)
   if (needed && !perms.includes(needed)) throw new MockError('FORBIDDEN')
   const reveal = perms.includes('PERSON_DATA_VIEW')
-
-  if (method === 'GET' && path === '/auth/me') return ok(userDetail(actor))
 
   // ---- geography ----
   const perPage = Number(query.per_page ?? 100)
@@ -1149,12 +1173,13 @@ function route(method: string, path: string, query: Query, body: Body, token: st
     const u = db.users.find((user) => user.id === Number(r![1]))
     if (!u) throw new MockError('USER_NOT_FOUND')
     if (!canManage(actor.role, u.role)) throw new MockError('ROLE_NOT_ALLOWED')
-    const password = String(body?.password ?? '')
-    if (password.length < 8 || password.length > 72) throw invalid('password', 'size must be between 8 and 72')
-    u.password = password
+    const bytes = crypto.getRandomValues(new Uint8Array(24))
+    const temporaryPassword = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+    u.password = temporaryPassword
+    u.mustChangePassword = true
     u.sessionVersion = (u.sessionVersion ?? 0) + 1
-    audit(actor.id, 'UPDATE', 'USER', String(u.id), null, 'ALLOWED')
-    return ok(userResponse(u), 'PASSWORD_RESET', 'Password reset; the user must log in again')
+    audit(actor.id, 'UPDATE', 'USER', `${u.id}:PASSWORD`, null, 'ALLOWED')
+    return ok({ account: communeUserDetail(u), temporaryPassword }, 'PASSWORD_RESET', 'Temporary password generated')
   }
   r = m(/^\/users\/(\d+)\/communes(?:\/(\d{6}))?$/)
   if (r && (method === 'PUT' || method === 'POST' || method === 'DELETE')) {

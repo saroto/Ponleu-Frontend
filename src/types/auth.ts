@@ -42,6 +42,7 @@ export interface UserResponse {
   fullName: string
   role: Role
   active: boolean
+  mustChangePassword?: boolean
   createdAt: string
 }
 
@@ -74,6 +75,11 @@ export interface AuthLoginRequest {
   password: string
 }
 
+export interface ChangePasswordRequest {
+  currentPassword: string
+  newPassword: string
+}
+
 export type LoginPermission =
   | 'TASK_VIEW'
   | 'TASK_VIEW_ALL'
@@ -92,6 +98,11 @@ export interface UserDetail {
   user: UserResponse
   permissions: LoginPermission[]
   communes: CommuneLocation[]
+}
+
+export interface PasswordResetResponse {
+  account: UserDetail
+  temporaryPassword: string
 }
 
 export interface SessionProfile extends Omit<UserDetailResponse, 'permissions'> {

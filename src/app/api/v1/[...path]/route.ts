@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { ACCESS_COOKIE, clearAuthCookies, REFRESH_COOKIE, setAuthCookies } from '@/lib/cookies'
 import type { ApiEnvelope } from '@/types/api'
-import type { TokenResponse } from '@/types/auth'
+import type { LoginResponse } from '@/types/auth'
 
 type Context = { params: Promise<{ path: string[] }> }
 
@@ -48,9 +48,10 @@ async function handle(request: NextRequest, { params }: Context) {
   const login = endpoint === 'auth/login'
   const refresh = endpoint === 'auth/refresh'
   const logout = endpoint === 'auth/logout'
+  const changePassword = endpoint === 'auth/password'
   const sessionEndpoint = login || refresh || logout
   const readOnly = request.method === 'GET' || request.method === 'HEAD'
-  if (sessionEndpoint && request.method !== 'POST') {
+  if ((sessionEndpoint || changePassword) && request.method !== 'POST') {
     return new NextResponse(null, { status: 405, headers: { Allow: 'POST' } })
   }
   const origin = request.headers.get('origin')
@@ -98,8 +99,8 @@ async function handle(request: NextRequest, { params }: Context) {
     }
     const upstream = await fetch(url, options)
 
-    if ((login || refresh) && upstream.ok) {
-      const envelope: ApiEnvelope<TokenResponse> = await upstream.json()
+    if ((login || refresh || changePassword) && upstream.ok) {
+      const envelope: ApiEnvelope<LoginResponse> = await upstream.json()
       if (envelope.status === 'ERROR') {
         const response = NextResponse.json({ ...envelope, data: null }, {
           status: upstream.status,
@@ -109,10 +110,10 @@ async function handle(request: NextRequest, { params }: Context) {
         return response
       }
       const session = envelope.data
-      if (!session?.access_token || !session.refresh_token) {
+      if (!session?.access_token || !session.refresh_token || (changePassword && !session.profile?.user)) {
         return apiError(502, 'HTTP_502', 'Backend returned an invalid session')
       }
-      const response = NextResponse.json({ ...envelope, data: true }, {
+      const response = NextResponse.json({ ...envelope, data: changePassword ? session.profile : true }, {
         status: upstream.status,
         headers: { 'Cache-Control': 'no-store' },
       })

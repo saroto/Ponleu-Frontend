@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { ArrowLeft, X } from 'lucide-react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -11,8 +11,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hook/auth'
 import { useChangeOfficer, useOfficer, useResetOfficerPassword } from '@/hook/officer'
@@ -226,31 +224,47 @@ function EditCommunes({ current, change, onClose }: {
 function ResetPassword({ id, onClose }: { id: number; onClose: () => void }) {
   const { t } = useI18n()
   const reset = useResetOfficerPassword(id)
-  const [password, setPassword] = useState('')
+  const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null)
+  const temporaryPassword = reset.data
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    reset.mutate(password, { onSuccess: onClose })
+  async function copyPassword() {
+    if (!temporaryPassword) return
+    try {
+      await navigator.clipboard.writeText(temporaryPassword)
+      setCopyStatus('copied')
+    } catch {
+      setCopyStatus('failed')
+    }
   }
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !reset.isPending) onClose() }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t.user.resetPassword}</DialogTitle>
-          <DialogDescription>{t.user.resetPasswordHint}</DialogDescription>
+          <DialogTitle>{temporaryPassword ? t.user.temporaryPassword : t.user.resetPassword}</DialogTitle>
+          <DialogDescription>
+            {temporaryPassword ? t.user.temporaryPasswordHint : t.user.resetPasswordHint}
+          </DialogDescription>
         </DialogHeader>
-        <form id="reset-officer-password" onSubmit={submit} className="space-y-1.5">
-          <Label htmlFor="officer-new-password">{t.users.password}</Label>
-          <Input id="officer-new-password" type="password" autoComplete="new-password" required
-            minLength={8} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} />
-        </form>
-        <DialogFooter>
-          <Button variant="outline" disabled={reset.isPending} onClick={onClose}>{t.common.cancel}</Button>
-          <Button type="submit" form="reset-officer-password" disabled={reset.isPending}>
-            {reset.isPending ? t.common.saving : t.user.resetPassword}
-          </Button>
-        </DialogFooter>
+        {temporaryPassword ? (
+          <>
+            <div role="status" className={copyStatus === 'failed' ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>
+              {copyStatus === 'copied' && t.user.passwordCopied}
+              {copyStatus === 'failed' && t.user.copyPasswordFailed}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={onClose}>{t.common.done}</Button>
+              <Button onClick={copyPassword}>{t.user.copyPassword}</Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <DialogFooter>
+            <Button variant="outline" disabled={reset.isPending} onClick={onClose}>{t.common.cancel}</Button>
+            <Button disabled={reset.isPending} onClick={() => reset.mutate()}>
+              {reset.isPending ? t.common.saving : t.user.generateTemporaryPassword}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   )

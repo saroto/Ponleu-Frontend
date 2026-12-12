@@ -1,7 +1,7 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { i18n } from '@/i18n'
-import { errorMessage } from '@/lib/api'
+import { ApiError, errorMessage } from '@/lib/api'
 import { officerService, type OfficerFilters } from '@/service/officer.service'
 import type { CreateUserRequest, UserDetail } from '@/types/auth'
 
@@ -84,11 +84,22 @@ export function useChangeOfficer(id: number) {
 }
 
 export function useResetOfficerPassword(id: number) {
+  const client = useQueryClient()
   return useMutation({
-    mutationFn: (password: string) => officerService.resetPassword(id, password),
+    mutationFn: async () => {
+      const result = await officerService.resetPassword(id)
+      if (typeof result?.temporaryPassword !== 'string' || !result.temporaryPassword) {
+        throw new ApiError(502, 'HTTP_502', 'The backend did not return a temporary password')
+      }
+      return result.temporaryPassword
+    },
     scope: { id: `officer-${id}` },
     gcTime: 0,
-    onSuccess: () => { toast.success(i18n().t.toast.passwordReset) },
+    retry: false,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: detailKey(id) })
+      void client.invalidateQueries({ queryKey: listKey })
+    },
     onError: (error) => toast.error(errorMessage(error)),
   })
 }

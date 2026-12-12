@@ -22,9 +22,10 @@ export function AuthRedirect() {
   const search = useSearchParams().toString()
 
   useEffect(() => {
-    if (!loading && !me) {
+    if (!loading && (!me || me.user.mustChangePassword)) {
       const from = pathname + (search ? `?${search}` : '')
       router.replace(paths.login(from))
+      return
     }
     if (me && pathname === HOME_PATH && homePath(can) !== HOME_PATH) router.replace(homePath(can))
   }, [loading, me, can, pathname, search, router])
@@ -42,7 +43,7 @@ export function AuthRedirect() {
 export function Guard({ route, children }: { route: RouteKey; children: ReactNode }) {
   const { me, loading, can } = useAuth()
   const { t } = useI18n()
-  if (loading || !me)
+  if (loading || !me || me.user.mustChangePassword)
     return (
       <>
         <DocumentTitle />
