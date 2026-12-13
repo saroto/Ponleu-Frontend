@@ -77,3 +77,14 @@ export function canVisit(can: (permission: Permission) => boolean, pathname: str
   const key = routeOf(pathname)
   return !key || canOpenRoute(can, key)
 }
+
+/** Choose a landing page from a sanitized login return URL. */
+export function postLoginPath(can: (permission: Permission) => boolean, from: string) {
+  const home = homePath(can)
+  if (from === HOME_PATH || !canVisit(can, from)) return home
+
+  // Start officers on the task list if they were sent to login from a task detail.
+  if (home === paths.myTasks() && from.startsWith(`${home}/`)) return home
+
+  return from
+}

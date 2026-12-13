@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label'
 import { useI18n } from '@/i18n'
 import { errorMessage, MOCK_API } from '@/lib/api'
 import { useAuth } from '@/hook/auth'
-import { HOME_PATH, homePath } from '@/lib/access'
+import { postLoginPath } from '@/lib/access'
 import { safeRedirect } from '@/lib/navigation'
 
 // Only exists in mock builds; elsewhere `ponleu-mock` is a stub that renders nothing.
@@ -24,10 +24,10 @@ export function LoginPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const from = safeRedirect(searchParams.get('from'))
-  const destination = from === HOME_PATH ? homePath(can) : from
+  const destination = postLoginPath(can, from)
   const passwordChangeRequired = me?.user.mustChangePassword === true
 
-  // Already signed in (e.g. Back to /login): go where they were heading.
+  // Continue once the session and its permissions are ready.
   useEffect(() => {
     if (me && !passwordChangeRequired) router.replace(destination)
   }, [me, passwordChangeRequired, destination, router])

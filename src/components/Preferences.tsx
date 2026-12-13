@@ -45,7 +45,7 @@ export function ThemeMenu() {
       <DropdownMenuContent className="w-auto min-w-36">
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t.prefs.theme}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={theme ?? 'system'} onValueChange={(value) => setTheme(value as string)}>
+          <DropdownMenuRadioGroup value={theme ?? 'light'} onValueChange={(value) => setTheme(value as string)}>
             {THEMES.map(({ value, icon: Icon }) => (
               <DropdownMenuRadioItem key={value} value={value} closeOnClick>
                 <Icon /> {t.prefs[value]}

@@ -43,7 +43,7 @@ export const km: Dictionary = {
     myStats: 'ស្ថិតិរបស់ខ្ញុំ',
     profile: 'ប្រវត្តិរូបរបស់ខ្ញុំ',
     tasks: 'កិច្ចការ',
-    myTasks: 'កិច្ចការរបស់ខ្ញុំ',
+    myTasks: 'កិច្ចការ',
     submissions: 'ការផ្ញើទៅក្រសួង',
     exchangeLogs: 'កំណត់ត្រាផ្លាស់ប្តូរ',
     dashboard: 'ផ្ទាំងសង្ខេប',

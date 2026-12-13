@@ -60,7 +60,7 @@ export const en = {
     dashboard: 'Dashboard',
     referrals: 'Referrals',
     tasks: 'Tasks',
-    myTasks: 'My Tasks',
+    myTasks: 'Task',
     geography: 'Geography',
     users: 'Users',
     sources: 'Data sources',
