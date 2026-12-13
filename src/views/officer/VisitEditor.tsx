@@ -90,7 +90,7 @@ export function VisitEditor({ task, editable, write, work, onDirty }: {
       <form onSubmit={save} className="space-y-3" autoComplete="off">
         <fieldset disabled={!editable || busy} className="min-w-0 space-y-3">
           <VisitFields form={form} setForm={(value) => { write.reset(); setReasonError(false); setDraft(value) }} editable={editable}
-            taskType={task.type} taskLocation={task.location} nationalIdLocked={!!task.representative.nationalId} householdFound={saved.householdFound}
+            taskType={task.type} taskLocation={task.location} savedMemberCount={saved.form.household.members.length} householdFound={saved.householdFound}
             referralAllowed={referralAllowed} referralReasonError={referralReasonError} />
         </fieldset>
         {write.error && write.variables && 'form' in write.variables && !referralReasonError && <ErrorState error={write.error} />}

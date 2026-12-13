@@ -28,15 +28,14 @@ const countryLabels = {
   km: Object.fromEntries(COUNTRIES.map(({ code, label }) => [code, khmerCountryNames.of(code) ?? label])),
 }
 const nationalIdPattern = '[A-Za-z0-9._\\-]{1,64}'
-const householdPattern = '[A-Za-z0-9._\\-]{1,64}'
 
-export function VisitFields({ form, setForm, editable, taskType, taskLocation, nationalIdLocked, householdFound, referralAllowed, referralReasonError }: {
+export function VisitFields({ form, setForm, editable, taskType, taskLocation, savedMemberCount, householdFound, referralAllowed, referralReasonError }: {
   form: VisitForm
   setForm: (form: VisitForm) => void
   editable: boolean
   taskType: TaskType
   taskLocation: TaskDetail['location']
-  nationalIdLocked: boolean
+  savedMemberCount: number
   householdFound: boolean
   referralAllowed: boolean
   referralReasonError?: string
@@ -65,44 +64,43 @@ export function VisitFields({ form, setForm, editable, taskType, taskLocation, n
           <p className="rounded-lg border border-brand/20 bg-brand-soft/50 p-3 text-sm">{t.visit.verifyIdentity}</p>
         )}
         <div className="grid gap-3 sm:grid-cols-3">
-          <TextField title={t.tasks.nationalId} value={returnee.nationalId} readOnly={nationalIdLocked} required={editable && taskType === 'DATA_VERIFICATION'} pattern={nationalIdPattern} maxLength={64} onValue={(nationalId) => updateReturnee({ nationalId })} />
+          <TextField title={t.tasks.nationalId} value={returnee.nationalId} disabled />
           <TextField title={t.tasks.phone} value={returnee.phone} type="tel" pattern={'\\+?[0-9]{8,15}'} maxLength={16} onValue={(phone) => updateReturnee({ phone })} />
           <Choice title={t.tasks.employment} value={returnee.employmentStatus} options={VISIT_EMPLOYMENT_STATUSES} labels={t.employment} onValue={(employmentStatus) => updateReturnee({ employmentStatus })} />
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <CountryField title={t.visit.returnCountry} value={returnee.returnFrom}
-            onValue={(returnFrom) => updateReturnee({ returnFrom })} />
-          <Choice title={t.tasks.returnReason} value={returnee.returnReason ?? null} options={returnReasons} labels={t.visit.returnReasons}
-            onValue={(returnReason) => updateReturnee({ returnReason })} />
+          <CountryField title={t.visit.returnCountry} value={returnee.returnFrom} />
+          <Choice title={t.tasks.returnReason} value={returnee.returnReason ?? null} options={returnReasons} labels={t.visit.returnReasons} />
           <Choice title={t.visit.lastJob} value={returnee.lastJob ?? null} options={SKILL_CODES} labels={t.visit.values}
             onValue={(lastJob) => updateReturnee({ lastJob })} />
         </div>
-        <VisitLocationFields address={address} taskLocation={taskLocation} onChange={(address) => updateReturnee({ address })} />
-        <TextField title={t.visit.address} value={address.line1} maxLength={500}
-          onValue={(line1) => updateReturnee({ address: { ...address, line1 } })} />
+        <VisitLocationFields address={address} taskLocation={taskLocation} />
+        <TextField title={t.visit.address} value={address.line1} disabled />
       </VisitSection>
 
       <VisitSection title={t.tasks.household}>
         {editable && <p className="text-sm text-muted-foreground">{householdFound ? t.visit.reviewMembers : t.visit.addAllMembers}</p>}
-        <TextField title={t.tasks.householdId} value={household.householdId} pattern={householdPattern} maxLength={64}
-          onValue={(householdId) => updateHousehold({ ...household, householdId })} />
-        {household.members.map((member, index) => (
-          <fieldset key={index} className="space-y-3 rounded-lg border p-3">
-            <legend className="px-1 text-sm font-medium">{t.visit.memberNumber(index + 1)}</legend>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <TextField title={t.visit.nameEn} value={member.fullNameEn} required maxLength={200} onValue={(value) => updateMember(index, { fullNameEn: value ?? '' })} />
-              <TextField title={t.visit.nameKh} value={member.fullNameKh} maxLength={200} onValue={(fullNameKh) => updateMember(index, { fullNameKh })} />
-              <TextField title={t.tasks.nationalId} value={member.nationalId} pattern={nationalIdPattern} maxLength={64} onValue={(nationalId) => updateMember(index, { nationalId })} />
-              <Choice title={t.tasks.sex} value={member.sex} options={SEXES} labels={t.visit.sexes} onValue={(sex) => updateMember(index, { sex })} />
-              <TextField title={t.visit.birthDate} type="date" value={member.dateOfBirth} onValue={(dateOfBirth) => updateMember(index, { dateOfBirth })} />
-              <Choice title={t.visit.relationship} value={member.relationshipToHead} options={RELATIONSHIPS} labels={t.visit.values} onValue={(relationshipToHead) => updateMember(index, { relationshipToHead })} />
-              <Choice title={t.visit.marital} value={member.maritalStatus} options={MARITAL_STATUSES} labels={t.visit.values} onValue={(maritalStatus) => updateMember(index, { maritalStatus })} />
-              <Choice title={t.visit.disability} value={member.disability} options={DISABILITY_LEVELS} labels={t.visit.values} onValue={(disability) => updateMember(index, { disability })} />
-              <Choice title={t.visit.vitalStatus} value={member.vitalStatus} options={VITAL_STATUSES} labels={t.visit.values} onValue={(vitalStatus) => updateMember(index, { vitalStatus })} />
-            </div>
-            {editable && <Button variant="ghost" type="button" onClick={() => updateHousehold({ ...household, members: household.members.filter((_, row) => row !== index) })}>{t.visit.removeMember}</Button>}
-          </fieldset>
-        ))}
+        <TextField title={t.tasks.householdId} value={household.householdId} disabled />
+        {household.members.map((member, index) => {
+          const identityLocked = index < savedMemberCount
+          return (
+            <fieldset key={index} className="space-y-3 rounded-lg border p-3">
+              <legend className="px-1 text-sm font-medium">{t.visit.memberNumber(index + 1)}</legend>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <TextField title={t.visit.nameEn} value={member.fullNameEn} disabled={identityLocked} required={!identityLocked} maxLength={200} onValue={(value) => updateMember(index, { fullNameEn: value ?? '' })} />
+                <TextField title={t.visit.nameKh} value={member.fullNameKh} disabled={identityLocked} maxLength={200} onValue={(fullNameKh) => updateMember(index, { fullNameKh })} />
+                <TextField title={t.tasks.nationalId} value={member.nationalId} disabled={identityLocked} pattern={nationalIdPattern} maxLength={64} onValue={(nationalId) => updateMember(index, { nationalId })} />
+                <Choice title={t.tasks.sex} value={member.sex} options={SEXES} labels={t.visit.sexes} disabled={identityLocked} onValue={(sex) => updateMember(index, { sex })} />
+                <TextField title={t.visit.birthDate} type="date" value={member.dateOfBirth} disabled={identityLocked} onValue={(dateOfBirth) => updateMember(index, { dateOfBirth })} />
+                <Choice title={t.visit.relationship} value={member.relationshipToHead} options={RELATIONSHIPS} labels={t.visit.values} onValue={(relationshipToHead) => updateMember(index, { relationshipToHead })} />
+                <Choice title={t.visit.marital} value={member.maritalStatus} options={MARITAL_STATUSES} labels={t.visit.values} onValue={(maritalStatus) => updateMember(index, { maritalStatus })} />
+                <Choice title={t.visit.disability} value={member.disability} options={DISABILITY_LEVELS} labels={t.visit.values} onValue={(disability) => updateMember(index, { disability })} />
+                <Choice title={t.visit.vitalStatus} value={member.vitalStatus} options={VITAL_STATUSES} labels={t.visit.values} onValue={(vitalStatus) => updateMember(index, { vitalStatus })} />
+              </div>
+              {editable && !identityLocked && <Button variant="ghost" type="button" onClick={() => updateHousehold({ ...household, members: household.members.filter((_, row) => row !== index) })}>{t.visit.removeMember}</Button>}
+            </fieldset>
+          )
+        })}
         {editable && <Button type="button" variant="outline" disabled={household.members.length >= VISIT_LIMITS.members} onClick={() => updateHousehold({ ...household, members: [...household.members, blankMember] })}>{t.visit.addMember}</Button>}
       </VisitSection>
 
@@ -197,20 +195,21 @@ export function VisitFields({ form, setForm, editable, taskType, taskLocation, n
   )
 }
 
-function TextField({ title, value, onValue, ...props }: Omit<ComponentProps<typeof Input>, 'value' | 'onChange'> & {
-  title: string; value: string | null; onValue: (value: string | null) => void
+function TextField({ title, value, onValue, disabled, ...props }: Omit<ComponentProps<typeof Input>, 'value' | 'onChange'> & {
+  title: string; value: string | null; onValue?: (value: string | null) => void
 }) {
   const id = useId()
   return (
     <div className="min-w-0 space-y-1.5">
       <Label htmlFor={id}>{title}</Label>
-      <Input {...props} id={id} value={value ?? ''} onChange={(event) => onValue(event.target.value || null)} />
+      <Input {...props} id={id} value={value ?? ''} disabled={disabled}
+        onChange={!disabled && onValue ? (event) => onValue(event.target.value || null) : undefined} />
     </div>
   )
 }
 
 function CountryField({ title, value, onValue }: {
-  title: string; value: string | null; onValue: (value: string | null) => void
+  title: string; value: string | null; onValue?: (value: string | null) => void
 }) {
   const { locale } = useI18n()
   const code = value?.toUpperCase() || null
@@ -223,15 +222,16 @@ function CountryField({ title, value, onValue }: {
   )
 }
 
-function Choice<T extends string>({ title, value, options, labels, onValue, required = false }: {
+function Choice<T extends string>({ title, value, options, labels, onValue, required = false, disabled = !onValue }: {
   title: string; value: T | null; options: readonly T[]; labels: Readonly<Record<string, string>>;
-  onValue: (value: T | null) => void; required?: boolean
+  onValue?: (value: T | null) => void; required?: boolean; disabled?: boolean
 }) {
   const id = useId()
   return (
     <div className="min-w-0 space-y-1.5">
       <Label htmlFor={id}>{title}</Label>
-      <NativeSelect id={id} className="w-full" required={required} value={value ?? ''} onChange={(event) => onValue(options.find((option) => option === event.target.value) ?? null)}>
+      <NativeSelect id={id} className="w-full" required={required} value={value ?? ''} disabled={disabled}
+        onChange={!disabled && onValue ? (event) => onValue(options.find((option) => option === event.target.value) ?? null) : undefined}>
         {!required && <option value="">—</option>}
         {options.map((option) => <option key={option} value={option}>{labels[option] ?? humanize(option)}</option>)}
       </NativeSelect>

@@ -7,10 +7,9 @@ import type { Area } from '@/types/geography'
 import type { TaskDetail } from '@/types/tasks'
 import type { VisitAddress } from '@/types/visit'
 
-export function VisitLocationFields({ address, taskLocation, onChange }: {
+export function VisitLocationFields({ address, taskLocation }: {
   address: VisitAddress
   taskLocation: TaskDetail['location']
-  onChange: (address: VisitAddress) => void
 }) {
   const { t } = useI18n()
   const provinces = useGeographyProvinces()
@@ -22,30 +21,21 @@ export function VisitLocationFields({ address, taskLocation, onChange }: {
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <LocationSelect title={t.location.province} value={address.provinceCode} query={provinces} savedArea={taskLocation?.province}
-          onChange={(provinceCode) => onChange({ ...address, provinceCode, districtCode: null, communeCode: null, villageCode: null })} />
-        <LocationSelect title={t.location.district} value={address.districtCode} query={districts} savedArea={taskLocation?.district}
-          disabled={!address.provinceCode}
-          onChange={(districtCode) => onChange({ ...address, districtCode, communeCode: null, villageCode: null })} />
-        <LocationSelect title={t.location.commune} value={address.communeCode} query={communes} savedArea={taskLocation?.commune}
-          disabled={!address.districtCode}
-          onChange={(communeCode) => onChange({ ...address, communeCode, villageCode: null })} />
-        <LocationSelect title={t.location.village} value={address.villageCode} query={villages} savedArea={taskLocation?.village}
-          disabled={!address.communeCode}
-          onChange={(villageCode) => onChange({ ...address, villageCode })} />
+        <LocationSelect title={t.location.province} value={address.provinceCode} query={provinces} savedArea={taskLocation?.province} />
+        <LocationSelect title={t.location.district} value={address.districtCode} query={districts} savedArea={taskLocation?.district} />
+        <LocationSelect title={t.location.commune} value={address.communeCode} query={communes} savedArea={taskLocation?.commune} />
+        <LocationSelect title={t.location.village} value={address.villageCode} query={villages} savedArea={taskLocation?.village} />
       </div>
       {error && <ErrorState error={error} />}
     </div>
   )
 }
 
-function LocationSelect({ title, value, query, savedArea, disabled, onChange }: {
+function LocationSelect({ title, value, query, savedArea }: {
   title: string
   value: string | null
   query: { data?: Area[]; isLoading: boolean }
   savedArea?: Area | null
-  disabled?: boolean
-  onChange: (code: string | null) => void
 }) {
   const { t, area } = useI18n()
   const id = useId()
@@ -55,8 +45,7 @@ function LocationSelect({ title, value, query, savedArea, disabled, onChange }: 
   return (
     <div className="min-w-0 space-y-1.5">
       <Label htmlFor={id}>{title}</Label>
-      <NativeSelect id={id} className="w-full" disabled={disabled || query.isLoading} value={value ?? ''}
-        onChange={(event) => onChange(event.target.value || null)}>
+      <NativeSelect id={id} className="w-full" disabled value={value ?? ''}>
         <option value="">{query.isLoading ? t.geography.loading : '—'}</option>
         {value && !hasSavedOption && <option value={value}>{savedArea && savedArea.code === value ? area(savedArea) : value}</option>}
         {options.map((item) => <option key={item.code} value={item.code}>{area(item)}</option>)}

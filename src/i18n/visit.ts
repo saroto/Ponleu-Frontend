@@ -1,8 +1,8 @@
 export const visitEn = {
   returnCountry: 'Country',
   lastJob: 'Last job',
-  verifyIdentity: 'Verify the returnee’s identity and record their national ID before continuing.',
-  reviewMembers: 'Review the prefilled members and add or remove anyone whose household membership has changed.',
+  verifyIdentity: 'Verify the returnee’s identity before continuing.',
+  reviewMembers: 'Review the household members and add any missing members. Saved identity details are read-only.',
   addAllMembers: 'Add every household member before completing the visit.',
   skillsTitle: 'Skills',
   skillLevel: 'Skill level',
@@ -123,8 +123,8 @@ export const visitEn = {
 export const visitKm: typeof visitEn = {
   returnCountry: 'ប្រទេស',
   lastJob: 'ការងារចុងក្រោយ',
-  verifyIdentity: 'ផ្ទៀងផ្ទាត់អត្តសញ្ញាណ និងកត់ត្រាលេខអត្តសញ្ញាណប័ណ្ណមុននឹងបន្ត។',
-  reviewMembers: 'ពិនិត្យសមាជិកដែលបានបំពេញជាមុន រួចបន្ថែម ឬដកសមាជិកដែលបានផ្លាស់ប្តូរ។',
+  verifyIdentity: 'ផ្ទៀងផ្ទាត់អត្តសញ្ញាណរបស់ពលករត្រឡប់មកវិញ មុននឹងបន្ត។',
+  reviewMembers: 'ពិនិត្យសមាជិកគ្រួសារ និងបន្ថែមសមាជិកដែលខ្វះ។ ព័ត៌មានអត្តសញ្ញាណដែលបានរក្សាទុកអាចមើលបានតែប៉ុណ្ណោះ។',
   addAllMembers: 'បន្ថែមសមាជិកគ្រួសារទាំងអស់មុននឹងបញ្ចប់ការចុះសួរសុខទុក្ខ។',
   skillsTitle: 'ជំនាញ',
   skillLevel: 'កម្រិតជំនាញ',
