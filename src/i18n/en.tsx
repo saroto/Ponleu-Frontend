@@ -476,7 +476,6 @@ export const en = {
   tasks: {
     notProvided: 'Not provided',
     cardLevel: 'Equity card level',
-    communeCountScope: 'Counts include tasks you can see across your communes.',
     dataUpdated: 'Ministry data updated',
     description: 'Review tasks across all communes and assign work to officers.',
     all: 'All tasks',

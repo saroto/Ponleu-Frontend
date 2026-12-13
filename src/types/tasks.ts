@@ -9,7 +9,6 @@ export const MATCH_RESULTS = ['MATCHED', 'DETAILS_DIFFER', 'NO_IDPOOR_DATA', 'NO
 export const UNASSIGNED_REASONS = ['MISSING_NATIONAL_ID', 'MISSING_LOCATION', 'UNKNOWN_COMMUNE', 'NO_OFFICER_FOR_COMMUNE', 'RETURNED_BY_OFFICER'] as const
 
 export type TaskStatus = (typeof TASK_STATUSES)[number]
-export type TaskSummary = Record<TaskStatus, number> & { unassigned: number }
 export type TaskType = (typeof TASK_TYPES)[number]
 export type MatchResult = (typeof MATCH_RESULTS)[number]
 export type UnassignedReason = (typeof UNASSIGNED_REASONS)[number]

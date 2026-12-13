@@ -13,10 +13,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { useTasks, useTaskSummary } from '@/hook/task'
+import { useTasks } from '@/hook/task'
 import { useI18n } from '@/i18n'
 import { paths } from '@/lib/access'
 import { useSearchParamsState } from '@/lib/navigation'
+import { countTasksByStatus } from '@/lib/task-counts'
 import { PRIORITIES } from '@/types/referrals'
 import { MATCH_RESULTS, TASK_STATUSES, TASK_TYPES, UNASSIGNED_REASONS } from '@/types/tasks'
 import { CommunePicker } from './CommunePicker'
@@ -56,8 +57,10 @@ export function TasksPage() {
     taskNumber: matchingParam(params.get('taskNumber'), /^TSK-\d{8}$/),
   }
   const { data, error, isLoading } = useTasks({ filters, sort, page, perPage })
-  const { data: summary } = useTaskSummary()
-  const total = summary && TASK_STATUSES.reduce((sum, status) => sum + summary[status], 0)
+  const statusCounts = countTasksByStatus(data, filters.status)
+  const unassignedCount = filters.assignee === 'none' ? data?.total
+    : data && !filters.assignee && data.items.length === data.total
+      ? data.items.filter(({ assignedOfficer }) => assignedOfficer === null).length : undefined
   const sortFields = {
     priority: t.referrals.col.priority,
     createdAt: t.jobs.col.created,
@@ -85,9 +88,9 @@ export function TasksPage() {
     <>
       <PageHeader title={t.nav.tasks} description={t.tasks.description} />
       <div role="group" aria-label={t.nav.tasks} className="mb-4 flex flex-wrap gap-2">
-        <TaskFilterButton icon={ClipboardList} title={t.tasks.all} count={total} selected={!queue}
+        <TaskFilterButton icon={ClipboardList} title={t.tasks.all} count={queue ? undefined : data?.total} selected={!queue}
           onClick={() => { if (queue) update({ queue: undefined }) }} />
-        <TaskFilterButton icon={Inbox} title={t.tasks.queue} count={summary?.unassigned} selected={queue}
+        <TaskFilterButton icon={Inbox} title={t.tasks.queue} count={unassignedCount} selected={queue}
           onClick={() => { if (!queue) update({ queue: 'unassigned' }) }} />
       </div>
       <div className="mb-4 space-y-4 rounded-xl border bg-card p-4">
@@ -96,7 +99,7 @@ export function TasksPage() {
             const checked = filters.status.includes(status)
             return (
               <TaskFilterButton key={status} title={t.oversight.ticketStatus[status]} status={status}
-                count={queue ? undefined : summary?.[status]} selected={checked}
+                count={statusCounts[status]} selected={checked}
                 onClick={() => update({ status: (checked ? filters.status.filter((item) => item !== status) : [...filters.status, status]).join(',') })} />
             )
           })}

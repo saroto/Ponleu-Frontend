@@ -6,23 +6,25 @@ import { useState } from 'react'
 import { BiName, EmptyState, ErrorState, PageHeader, Pagination, PriorityBadge } from '@/components/common'
 import { TaskFilterButton, TaskStatusBadge } from '@/components/tasks/TaskPageUI'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useTasks, useTaskSummary } from '@/hook/task'
+import { useTasks } from '@/hook/task'
 import { useI18n } from '@/i18n'
 import { paths } from '@/lib/access'
+import { countTasksByStatus } from '@/lib/task-counts'
 import { TASK_STATUSES, type TaskStatus } from '@/types/tasks'
 
 export function MyTasksPage() {
   const { t, area, dateTime, label } = useI18n()
   const [status, setStatus] = useState<TaskStatus | 'open' | 'all'>('open')
   const [page, setPage] = useState(0)
-  const { data: summary } = useTaskSummary()
-  const total = summary && TASK_STATUSES.reduce((sum, item) => sum + summary[item], 0)
-  const open = summary && TASK_STATUSES.filter((item) => item !== 'COMPLETED').reduce((sum, item) => sum + summary[item], 0)
   const statuses = status === 'all' ? [] : status === 'open' ? TASK_STATUSES.filter((item) => item !== 'COMPLETED') : [status]
   const { data, error, isLoading } = useTasks({
     page: page + 1, perPage: 20, sort: '-priority,createdAt',
     filters: { assignee: 'me', status: statuses, priority: [], type: [], matchResult: [], unassignedReason: [] },
   })
+  const statusCounts = countTasksByStatus(data, statuses)
+  const total = status === 'all' ? data?.total : undefined
+  const open = status === 'open' ? data?.total
+    : total !== undefined && statusCounts.COMPLETED !== undefined ? total - statusCounts.COMPLETED : undefined
 
   return (
     <>
@@ -31,7 +33,7 @@ export function MyTasksPage() {
         <div role="group" aria-label={t.tasks.status} className="flex flex-wrap gap-2">
           {(['open', ...TASK_STATUSES, 'all'] as const).map((item) => {
             const title = item === 'open' ? t.visit.openTasks : item === 'all' ? t.tasks.all : t.oversight.ticketStatus[item]
-            const count = item === 'open' ? open : item === 'all' ? total : summary?.[item]
+            const count = item === 'open' ? open : item === 'all' ? total : statusCounts[item]
             return (
               <TaskFilterButton key={item} title={title} count={count} selected={status === item}
                 status={item === 'open' || item === 'all' ? undefined : item}
@@ -39,7 +41,6 @@ export function MyTasksPage() {
             )
           })}
         </div>
-        {summary && <p className="text-xs text-muted-foreground">{t.tasks.communeCountScope}</p>}
       </div>
       {error ? <ErrorState error={error} /> : isLoading ? <Skeleton className="h-64" /> : !data?.items.length ? (
         <EmptyState>{t.tasks.noTasks}</EmptyState>
